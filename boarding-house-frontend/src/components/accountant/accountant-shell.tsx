@@ -123,14 +123,14 @@ export function AccountantShell({ children }: { children: React.ReactNode }) {
   return (
     <AccountantScopeProvider>
       <div className="min-h-screen bg-background pb-16 lg:pb-0">
-        <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 overflow-y-auto border-r border-border bg-card p-5 pb-20 lg:block">
+        <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 flex-col overflow-y-auto border-r border-border bg-card p-5 pb-0 lg:flex">
           <Brand />
-          <div className="mt-7">{links}</div>
+          <div className="mt-7 flex-1">{links}</div>
           <button
             onClick={() =>
               window.confirm("Bạn có chắc muốn đăng xuất?") && void logout()
             }
-            className="fixed bottom-4 left-5 flex min-h-11 w-62 items-center gap-3 rounded-xl bg-card px-3 text-sm text-secondary-foreground hover:bg-danger-muted hover:text-danger"
+            className="sticky bottom-0 -mx-5 mt-4 flex min-h-14 shrink-0 items-center gap-3 border-t border-border bg-card px-8 text-sm text-secondary-foreground hover:bg-danger-muted hover:text-danger"
           >
             <LogOut className="size-5" />
             Đăng xuất

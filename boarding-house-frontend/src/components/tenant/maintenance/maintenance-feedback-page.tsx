@@ -36,10 +36,7 @@ export function MaintenanceFeedbackPage({ requestId }: { requestId: number }) {
   if (d.feedback)
     return (
       <main className="mx-auto max-w-2xl p-6">
-        <Link
-          href={`/tenant/maintenance/${requestId}`}
-          className="text-link"
-        >
+        <Link href={`/tenant/maintenance/${requestId}`} className="text-link">
           ← Quay lại
         </Link>
         <div className="mt-5 surface-card p-8 text-center">
@@ -53,10 +50,7 @@ export function MaintenanceFeedbackPage({ requestId }: { requestId: number }) {
   if (!d.permissions.canProvideFeedback && !d.feedback)
     return (
       <main className="mx-auto max-w-2xl p-6">
-        <Link
-          href={`/tenant/maintenance/${requestId}`}
-          className="text-link"
-        >
+        <Link href={`/tenant/maintenance/${requestId}`} className="text-link">
           ← Quay lại
         </Link>
         <div className="mt-5 surface-card p-8 text-center">

@@ -29,6 +29,7 @@ import { useManagementScope } from "@/providers/management-scope";
 import { PageLoading } from "@/components/shared/dashboard-ui";
 import { PropertySelector } from "@/components/shared/management-ui";
 import { AdminUserMenu } from "./admin-user-menu";
+import { AssistantChat } from "@/components/assistant/assistant-chat";
 import { roleHome, roleLabel } from "@/types/auth";
 type Item = [string, string, LucideIcon];
 export function AdminShell({
@@ -292,10 +293,21 @@ export function AdminShell({
           id="page-content"
           className="mx-auto max-w-[1800px] space-y-6 p-4 sm:p-6"
         >
-          {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
+          {subtitle && (
+            <p className="text-sm text-muted-foreground">{subtitle}</p>
+          )}
           {children}
         </main>
       </div>
+      {!accountant && (
+        // key: đổi nhà trọ = đổi phạm vi dữ liệu, bắt đầu cuộc trò chuyện mới.
+        <AssistantChat
+          key={scope.propertyId ?? "all"}
+          propertyId={scope.propertyId}
+          settingsHref={owner ? "/admin/settings/integrations" : undefined}
+          className="bottom-6 right-4 lg:right-6"
+        />
+      )}
     </div>
   );
 }

@@ -129,7 +129,7 @@ export function ContractListPage() {
         <>
           <section
             aria-label="Tóm tắt hợp đồng"
-            className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
           >
             {[
               {
@@ -157,10 +157,7 @@ export function ContractListPage() {
                 colors: "bg-muted text-secondary-foreground",
               },
             ].map(({ value, label, Icon, colors }) => (
-              <article
-                key={label}
-                className="surface-card p-5 sm:p-6 "
-              >
+              <article key={label} className="surface-card p-5 sm:p-6 ">
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-muted-foreground">{label}</span>
                   <span

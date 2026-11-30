@@ -41,10 +41,7 @@ export function CoOccupantHistoryPage() {
       {q.data.content.length ? (
         <div className="space-y-3">
           {q.data.content.map((x) => (
-            <article
-              key={x.id}
-              className="surface-card p-5 sm:p-6 "
-            >
+            <article key={x.id} className="surface-card p-5 sm:p-6 ">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="font-bold">

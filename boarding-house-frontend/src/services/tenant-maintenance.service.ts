@@ -1,5 +1,8 @@
 import { apiClient, type ApiEnvelope } from "@/services/api-client";
 import type {
+  MaintenanceAiAvailability,
+  MaintenanceAiSuggestion,
+  MaintenanceAiSuggestionRequest,
   ActionResult,
   AvailableLocation,
   CreateMaintenance,
@@ -156,9 +159,20 @@ export const tenantMaintenanceService = {
     }),
   aiAvailability: async (signal?: AbortSignal) =>
     (
-      await apiClient.get<ApiEnvelope<{ available: boolean; reason: string }>>(
+      await apiClient.get<ApiEnvelope<MaintenanceAiAvailability>>(
         "/tenant/maintenance/ai-availability",
         { signal },
+      )
+    ).data.data,
+  aiSuggestion: async (payload: MaintenanceAiSuggestionRequest) =>
+    (
+      await apiClient.post<ApiEnvelope<MaintenanceAiSuggestion>>(
+        "/tenant/maintenance/ai-suggestion",
+        payload,
+        {
+          timeout: 25000,
+          headers: { "Idempotency-Key": crypto.randomUUID() },
+        },
       )
     ).data.data,
 };

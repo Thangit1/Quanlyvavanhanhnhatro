@@ -22,7 +22,56 @@ public class UtilityWorkspaceService {
     private final JdbcClient db;
     private final MonthlyBillingService billing;
     private final Validator validator;
-    public UtilityWorkspaceService(JdbcClient db,MonthlyBillingService billing,Validator validator){this.db=db;this.billing=billing;this.validator=validator;}
+    private final com.thangit.boardinghouse.service.integration.UtilityAnomalyAi anomalyAi;
+    /** Dùng trong test MySQL cũ: không có AI giải thích. */
+    public UtilityWorkspaceService(JdbcClient db,MonthlyBillingService billing,Validator validator){this(db,billing,validator,null);}
+    @org.springframework.beans.factory.annotation.Autowired
+    public UtilityWorkspaceService(JdbcClient db,MonthlyBillingService billing,Validator validator,com.thangit.boardinghouse.service.integration.UtilityAnomalyAi anomalyAi){this.db=db;this.billing=billing;this.validator=validator;this.anomalyAi=anomalyAi;}
+
+    /** Yêu cầu AI giải thích một cảnh báo; số liệu hiện tại lấy từ ô đang nhập (có thể chưa chốt). */
+    public record AiExplain(@Positive long propertyId,@Positive long contractId,@NotNull LocalDate period,
+                            @NotBlank @Pattern(regexp="ELECTRICITY|WATER") String type,
+                            @NotNull @DecimalMin("0") @Digits(integer=10,fraction=3) java.math.BigDecimal currentConsumption){}
+
+    public Map<String,Object> aiAvailability(AuthenticatedUser p,long property){
+        scope(p,property);
+        Long owner=db.sql("SELECT owner_id FROM properties WHERE id=:id").param("id",property).query(Long.class).optional().orElse(null);
+        boolean available=anomalyAi!=null&&owner!=null&&anomalyAi.availableFor(owner);
+        return Map.of("available",available,"reason",available?"AI có thể giải thích các cảnh báo điện nước; kết quả chỉ để tham khảo."
+                :"Chủ nhà chưa bật AI giải thích bất thường điện nước.");
+    }
+
+    /** Không @Transactional: gọi nhà cung cấp AI qua mạng; AiOperations tự ghi nhật ký trong giao dịch riêng. */
+    public com.thangit.boardinghouse.service.integration.UtilityAnomalyAi.Explanation aiExplanation(AuthenticatedUser p,String key,AiExplain r){
+        scope(p,r.propertyId());
+        if(r.period().getDayOfMonth()!=1)throw MonthlyBillingService.fail("BILLING_PERIOD_INVALID","Kỳ phải là ngày đầu tháng.");
+        Long contractProperty=db.sql("SELECT r.property_id FROM contracts c JOIN rooms r ON r.id=c.room_id WHERE c.id=:id")
+                .param("id",r.contractId()).query(Long.class).optional().orElse(null);
+        if(!Objects.equals(contractProperty,r.propertyId()))throw new AuthException(HttpStatus.FORBIDDEN,"UTILITY_ACCESS_DENIED","Hợp đồng không thuộc nhà trọ đang chọn.");
+        var policy=db.sql("SELECT owner_id,utility_high_usage_multiplier multiplier,utility_warn_zero warn_zero FROM properties WHERE id=:id")
+                .param("id",r.propertyId()).query().singleRow();
+        // Cột được chọn từ danh sách cố định theo type đã kiểm tra @Pattern, không ghép chuỗi từ người dùng.
+        String column="ELECTRICITY".equals(r.type())?"electricity_consumption":"water_consumption";
+        var history=db.sql("SELECT billing_period,"+column+" consumption FROM utility_readings WHERE contract_id=:id AND billing_period<:period "
+                        +"AND reading_status='CONFIRMED' AND "+column+" IS NOT NULL ORDER BY billing_period DESC LIMIT 6")
+                .param("id",r.contractId()).param("period",r.period()).query().listOfRows();
+        var points=new ArrayList<com.thangit.boardinghouse.service.integration.UtilityAnomalyAi.Point>();
+        java.math.BigDecimal previous=null;
+        for(var h:history){
+            LocalDate period=h.get("billing_period") instanceof java.sql.Date d?d.toLocalDate():LocalDate.parse(h.get("billing_period").toString().substring(0,10));
+            var value=MonthlyBillingService.money(h.get("consumption"));
+            if(period.equals(r.period().minusMonths(1)))previous=value;
+            points.add(new com.thangit.boardinghouse.service.integration.UtilityAnomalyAi.Point(period.toString().substring(0,7),value));
+        }
+        var multiplier=MonthlyBillingService.money(policy.get("multiplier"));
+        boolean warnZero=Boolean.TRUE.equals(policy.get("warn_zero"))||Objects.equals(policy.get("warn_zero"),1)||"1".equals(String.valueOf(policy.get("warn_zero")));
+        // Tính lại đúng quy tắc mà màn hình đang dùng: chỉ giải thích dòng thực sự bị cảnh báo.
+        String trigger=r.currentConsumption().signum()==0&&warnZero?"ZERO"
+                :previous!=null&&previous.signum()>0&&r.currentConsumption().compareTo(previous.multiply(multiplier))>0?"HIGH":null;
+        if(trigger==null)throw MonthlyBillingService.fail("AI_NO_ACTIVE_WARNING","Dòng này không có cảnh báo theo quy tắc nhà trọ nên không cần AI giải thích.");
+        if(anomalyAi==null)throw MonthlyBillingService.fail("AI_FEATURE_DISABLED","Chủ nhà chưa bật AI giải thích bất thường điện nước.");
+        return anomalyAi.explain(((Number)policy.get("owner_id")).longValue(),p.id(),key,r.type(),r.currentConsumption(),points,multiplier,trigger);
+    }
     @org.springframework.transaction.annotation.Transactional
     public void warningPolicy(AuthenticatedUser p,WarningPolicy request){
         scope(p,request.propertyId());

@@ -5,8 +5,7 @@ export type AssetDraft = Omit<Asset, "quantity" | "id"> & {
   id?: number | string;
   quantity: number | string;
 };
-const input =
-  "mt-1 w-full rounded-lg border border-input px-3 py-2 text-sm";
+const input = "mt-1 w-full rounded-lg border border-input px-3 py-2 text-sm";
 export function RoomAssetsEditor({
   assets,
   onChange,

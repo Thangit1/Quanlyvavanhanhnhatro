@@ -199,7 +199,7 @@ export function MaintenanceDetailPage({ requestId }: { requestId: number }) {
           {notice}
         </div>
       )}
-      <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.4fr_1fr]">
         <div className="space-y-5">
           <Section title="Thông tin yêu cầu">
             <Grid
@@ -253,7 +253,7 @@ export function MaintenanceDetailPage({ requestId }: { requestId: number }) {
             )}
           </Section>
           <Section title="Hình ảnh và tài liệu">
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {d.attachments.map((x) => (
                 <button
                   key={x.id}
@@ -541,7 +541,7 @@ function Section({
 }
 function Grid({ rows }: { rows: Array<[string, string]> }) {
   return (
-    <dl className="grid gap-3 sm:grid-cols-2">
+    <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {rows.map(([k, v]) => (
         <div key={k}>
           <dt className="text-xs text-muted-foreground">{k}</dt>

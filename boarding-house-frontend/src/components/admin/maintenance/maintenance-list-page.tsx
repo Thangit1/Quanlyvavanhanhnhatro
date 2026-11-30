@@ -169,10 +169,7 @@ export function MaintenanceListPage() {
         {summary.data && (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             {summaryCards.map(([label, value, Icon]) => (
-              <div
-                key={String(label)}
-                className="surface-card p-4 "
-              >
+              <div key={String(label)} className="surface-card p-4 ">
                 <Icon className="mb-3 size-5 text-link" />
                 <p className="text-sm text-muted-foreground">{String(label)}</p>
                 <p className="mt-1 text-2xl font-black text-foreground">
@@ -340,10 +337,7 @@ function Table({ rows }: { rows: MaintenanceRow[] }) {
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr
-                key={r.id}
-                className="border-t border-border hover:bg-muted"
-              >
+              <tr key={r.id} className="border-t border-border hover:bg-muted">
                 <td className="px-4 py-4">
                   <Link
                     href={`/admin/maintenance/${r.id}`}
@@ -456,10 +450,10 @@ function Kanban({ rows }: { rows: MaintenanceRow[] }) {
                   href={`/admin/maintenance/${r.id}`}
                   className="block rounded-xl bg-card p-3 shadow-card"
                 >
-                  <p className="text-xs font-bold text-link">
-                    {r.requestCode}
+                  <p className="text-xs font-bold text-link">{r.requestCode}</p>
+                  <p className="mt-1 font-semibold text-foreground">
+                    {r.title}
                   </p>
-                  <p className="mt-1 font-semibold text-foreground">{r.title}</p>
                   <div className="mt-3 flex justify-between">
                     <PriorityBadge priority={r.priority} />
                     <span className="text-xs text-muted-foreground">

@@ -201,7 +201,10 @@ export function OrganizationManagementPage() {
       ) : (
         <div className="space-y-6">
           {error && (
-            <p role="alert" className="rounded-xl bg-danger-muted p-4 text-danger">
+            <p
+              role="alert"
+              className="rounded-xl bg-danger-muted p-4 text-danger"
+            >
               {error}
             </p>
           )}
@@ -655,7 +658,9 @@ export function OrganizationManagementPage() {
                       className="space-y-1 border-b border-border pb-3 text-sm"
                     >
                       <p className="font-semibold">{row.action}</p>
-                      <p className="break-words text-secondary-foreground">{row.reason}</p>
+                      <p className="break-words text-secondary-foreground">
+                        {row.reason}
+                      </p>
                       <p className="text-xs text-muted-foreground">
                         {row.occurred_at} · Người thực hiện #
                         {row.actor_id ?? "Hệ thống"}

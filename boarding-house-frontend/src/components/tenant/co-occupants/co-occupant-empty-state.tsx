@@ -5,11 +5,13 @@ import { RepresentativeInvitations } from "@/components/shared/contract-changes-
 
 export function NoCoOccupantResidence() {
   return (
-    <main className="min-h-[calc(100vh-4rem)] bg-[#e7eef8] p-4 pb-28 sm:p-6 lg:pb-8">
+    <main className="min-h-[calc(100vh-4rem)] bg-background p-4 pb-28 sm:p-6 lg:pb-8">
       <div className="mx-auto max-w-7xl space-y-6">
         <RepresentativeInvitations />
         <header>
-          <p className="text-sm text-muted-foreground">Trang chủ / Người ở cùng</p>
+          <p className="text-sm text-muted-foreground">
+            Trang chủ / Người ở cùng
+          </p>
           <h1 className="mt-1 text-3xl font-black text-foreground">
             Người ở cùng
           </h1>

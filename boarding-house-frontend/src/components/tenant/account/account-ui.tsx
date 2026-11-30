@@ -83,12 +83,14 @@ export function AccountPageLayout({
             <ArrowLeft className="size-4" />
             Tài khoản
           </Link>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground">{title}</h1>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground">
+            {title}
+          </h1>
           <p className="mt-1 text-page-secondary">{description}</p>
         </div>
         {actions}
       </div>
-      <div className="grid items-start gap-5 lg:grid-cols-[280px_1fr]">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[280px_1fr]">
         <aside className="hidden surface-card p-3 lg:block">
           <AccountMenu current={pathname} />
         </aside>
@@ -110,7 +112,11 @@ export function AccountMenu({ current = "" }: { current?: string }) {
           <Icon className="size-5 shrink-0" />
           <span className="min-w-0 flex-1">
             <b className="block text-sm font-semibold">{name}</b>
-            <small className={`line-clamp-1 ${current===href?"text-link":"text-muted-foreground"}`}>{description}</small>
+            <small
+              className={`line-clamp-1 ${current === href ? "text-link" : "text-muted-foreground"}`}
+            >
+              {description}
+            </small>
           </span>
           <ChevronRight className="size-4" />
         </Link>
@@ -231,7 +237,9 @@ export function ConfirmDialog({
         <h2 id="confirm-title" className="text-xl font-black">
           {title}
         </h2>
-        <p className="mt-2 text-sm leading-6 text-secondary-foreground">{description}</p>
+        <p className="mt-2 text-sm leading-6 text-secondary-foreground">
+          {description}
+        </p>
         <div className="mt-5 grid grid-cols-2 gap-3">
           <button
             autoFocus

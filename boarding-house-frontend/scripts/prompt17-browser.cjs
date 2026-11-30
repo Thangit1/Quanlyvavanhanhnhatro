@@ -4,7 +4,11 @@ const fs = require("node:fs"),
   path = require("node:path"),
   assert = require("node:assert/strict");
 const ready = JSON.parse(
-  fs.readFileSync("D:/DATN/prompt17-browser-ready.json", "utf8"),
+  fs.readFileSync(
+    (process.env.BROWSER_TEST_ARTIFACTS || require("node:os").tmpdir()) +
+      "/prompt17-browser-ready.json",
+    "utf8",
+  ),
 );
 assert.match(ready.api, /^http:\/\/127\.0\.0\.1:(?!8080\b)\d+\/api$/);
 const out = path.resolve(__dirname, "../../docs/qa/prompt17");
@@ -601,7 +605,8 @@ main()
     );
     if (status === "PASS")
       fs.writeFileSync(
-        "D:/DATN/prompt17-browser-complete.json",
+        (process.env.BROWSER_TEST_ARTIFACTS || require("node:os").tmpdir()) +
+          "/prompt17-browser-complete.json",
         JSON.stringify({ runId: ready.runId, status }),
       );
     socket?.close();

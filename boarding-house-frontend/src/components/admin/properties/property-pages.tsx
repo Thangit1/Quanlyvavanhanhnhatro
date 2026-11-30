@@ -448,7 +448,9 @@ export function PropertyDetailPage({ id }: { id: number }) {
                   <div key={b.id} className="rounded-xl border p-4">
                     <div className="font-bold">
                       {b.name}{" "}
-                      <span className="text-xs text-muted-foreground">({b.code})</span>
+                      <span className="text-xs text-muted-foreground">
+                        ({b.code})
+                      </span>
                     </div>
                     <div className="mt-3 flex flex-wrap gap-2">
                       {b.floors.map((f) => (
@@ -480,7 +482,9 @@ export function PropertyDetailPage({ id }: { id: number }) {
                 >
                   <span>
                     {a.description}
-                    <small className="ml-2 text-muted-foreground">{a.actorName}</small>
+                    <small className="ml-2 text-muted-foreground">
+                      {a.actorName}
+                    </small>
                   </span>
                   <time className="shrink-0 text-muted-foreground">
                     {formatDate(a.createdAt, true)}
@@ -488,7 +492,9 @@ export function PropertyDetailPage({ id }: { id: number }) {
                 </div>
               ))}
               {!p.activities.length && (
-                <p className="text-sm text-muted-foreground">Chưa có hoạt động.</p>
+                <p className="text-sm text-muted-foreground">
+                  Chưa có hoạt động.
+                </p>
               )}
             </div>
           </section>

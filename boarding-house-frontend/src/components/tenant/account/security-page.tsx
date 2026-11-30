@@ -31,7 +31,7 @@ export function SecurityPage() {
       title="Bảo mật tài khoản"
       description="Kiểm tra mật khẩu và các phiên đăng nhập."
     >
-      <section className="grid gap-4 sm:grid-cols-2">
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Card
           icon={KeyRound}
           title="Mật khẩu"

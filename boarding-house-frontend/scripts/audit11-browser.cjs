@@ -4,7 +4,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 const ready = JSON.parse(
-  fs.readFileSync("D:/DATN/prompt11-browser-ready.json", "utf8"),
+  fs.readFileSync(
+    (process.env.BROWSER_TEST_ARTIFACTS || require("node:os").tmpdir()) +
+      "/prompt11-browser-ready.json",
+    "utf8",
+  ),
 );
 const output = path.resolve(__dirname, "../../docs/qa/audit11/real-browser");
 fs.mkdirSync(output, { recursive: true });
@@ -115,7 +119,21 @@ async function test(name, fn) {
   cases.push(result);
   console.log(name + ": " + result.status);
   if (result.error) console.log(result.error);
-  fs.writeFileSync(path.join(output, "progress.json"), JSON.stringify({runId: ready.runId, cases, exceptions, consoleErrors, apiErrors, authChallenges}, null, 2));
+  fs.writeFileSync(
+    path.join(output, "progress.json"),
+    JSON.stringify(
+      {
+        runId: ready.runId,
+        cases,
+        exceptions,
+        consoleErrors,
+        apiErrors,
+        authChallenges,
+      },
+      null,
+      2,
+    ),
+  );
 }
 async function logout() {
   const menu = await evaluate(
@@ -222,7 +240,12 @@ async function main() {
       "/admin/tenants",
       `/admin/invoices/${ready.invoiceId}`,
       "/admin/reports",
-      "/admin/settings", "/admin/communications", "/admin/checkouts", "/admin/finance", "/admin/maintenance", "/admin/reports/utilities",
+      "/admin/settings",
+      "/admin/communications",
+      "/admin/checkouts",
+      "/admin/finance",
+      "/admin/maintenance",
+      "/admin/reports/utilities",
     ],
     MANAGER: [
       "/manager/dashboard",
@@ -235,13 +258,20 @@ async function main() {
       "/accountant/invoices",
       "/accountant/payments",
       "/accountant/reports",
-      "/accountant/periods", "/accountant/notifications", "/accountant/checkouts", "/accountant/finance", "/accountant/other-income", "/accountant/debts",
+      "/accountant/periods",
+      "/accountant/notifications",
+      "/accountant/checkouts",
+      "/accountant/finance",
+      "/accountant/other-income",
+      "/accountant/debts",
     ],
     TECHNICIAN: [
       "/technician/dashboard",
       "/technician/tasks",
       `/technician/tasks/${ready.taskId}`,
-      "/technician/account", "/technician/notifications", "/technician/calendar",
+      "/technician/account",
+      "/technician/notifications",
+      "/technician/calendar",
     ],
     TENANT: [
       "/tenant/home",
@@ -250,7 +280,10 @@ async function main() {
       "/tenant/invoices",
       `/tenant/invoices/${ready.invoiceId}`,
       "/tenant/maintenance",
-      "/tenant/account", "/tenant/notifications", "/tenant/notifications/archive", "/tenant/account/support",
+      "/tenant/account",
+      "/tenant/notifications",
+      "/tenant/notifications/archive",
+      "/tenant/account/support",
     ],
   };
   for (const role of roleIds) {
@@ -287,17 +320,32 @@ async function main() {
           "Unexpected guard/navigation redirect",
         );
       });
-    const inboxRoute = role === "OWNER" || role === "MANAGER" ? "/admin/communications" : "/" + role.toLowerCase() + "/notifications";
+    const inboxRoute =
+      role === "OWNER" || role === "MANAGER"
+        ? "/admin/communications"
+        : "/" + role.toLowerCase() + "/notifications";
     await test(role + " communication tabs", async () => {
       await navigate(inboxRoute);
       const selector = 'nav[aria-label="Nh\u00f3m th\u00f4ng b\u00e1o"] button';
-      await until('document.querySelectorAll(' + JSON.stringify(selector) + ').length > 0');
-      const count = await evaluate('document.querySelectorAll(' + JSON.stringify(selector) + ').length');
-      for (let i=1;i<count;i++) {
-        await evaluate('document.querySelectorAll(' + JSON.stringify(selector) + ')[' + i + '].click()');
+      await until(
+        "document.querySelectorAll(" +
+          JSON.stringify(selector) +
+          ").length > 0",
+      );
+      const count = await evaluate(
+        "document.querySelectorAll(" + JSON.stringify(selector) + ").length",
+      );
+      for (let i = 1; i < count; i++) {
+        await evaluate(
+          "document.querySelectorAll(" +
+            JSON.stringify(selector) +
+            ")[" +
+            i +
+            "].click()",
+        );
         await sleep(1200);
       }
-      await screenshot(role.toLowerCase() + '-communications');
+      await screenshot(role.toLowerCase() + "-communications");
     });
     if (role === "OWNER") {
       await test("OWNER Vietnamese cursor", async () => {
@@ -358,7 +406,8 @@ main()
       JSON.stringify(result, null, 2),
     );
     fs.writeFileSync(
-      "D:/DATN/prompt11-browser-complete.json",
+      (process.env.BROWSER_TEST_ARTIFACTS || require("node:os").tmpdir()) +
+        "/prompt11-browser-complete.json",
       JSON.stringify({ runId: ready.runId, status: result.status }),
     );
     socket?.close();

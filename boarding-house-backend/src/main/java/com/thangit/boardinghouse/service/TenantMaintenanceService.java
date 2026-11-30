@@ -11,4 +11,5 @@ public interface TenantMaintenanceService{
  ActionResult additional(AuthenticatedUser p,long id,AdditionalInformation r);ActionResult schedule(AuthenticatedUser p,long id,ScheduleResponse r);
  ActionResult cancel(AuthenticatedUser p,long id,Cancel r);ActionResult feedback(AuthenticatedUser p,long id,Feedback r);ActionResult reopen(AuthenticatedUser p,long id,Reopen r);
  AiAvailability aiAvailability(AuthenticatedUser p);
+ AiSuggestion aiSuggestion(AuthenticatedUser p,String key,AiSuggestionRequest r);
 }

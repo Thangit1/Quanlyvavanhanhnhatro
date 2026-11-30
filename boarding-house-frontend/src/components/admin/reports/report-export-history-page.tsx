@@ -16,7 +16,9 @@ export function ReportExportHistoryPage() {
       <div className="space-y-5">
         <header className="flex items-end justify-between">
           <div>
-            <p className="text-sm text-muted-foreground">Báo cáo / Lịch sử xuất</p>
+            <p className="text-sm text-muted-foreground">
+              Báo cáo / Lịch sử xuất
+            </p>
             <h1 className="mt-1 text-3xl font-black">Lịch sử xuất báo cáo</h1>
           </div>
           <button

@@ -76,7 +76,9 @@ export function MaintenanceEvidence({ taskId }: { taskId: number }) {
             </button>
           ))}
           {!query.data?.length && (
-            <p className="text-sm text-muted-foreground">Chưa có tệp đính kèm.</p>
+            <p className="text-sm text-muted-foreground">
+              Chưa có tệp đính kèm.
+            </p>
           )}
         </div>
       )}

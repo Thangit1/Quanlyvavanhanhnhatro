@@ -346,7 +346,9 @@ export function InvoiceDetailPage({ id }: { id: number }) {
                 {d.items.map((x) => (
                   <tr key={x.id} className="border-t">
                     <td className="p-3 font-semibold">{x.name}</td>
-                    <td className="p-3 text-muted-foreground">{x.description}</td>
+                    <td className="p-3 text-muted-foreground">
+                      {x.description}
+                    </td>
                     <td className="p-3 text-right">
                       {x.quantity} {x.unit}
                     </td>
@@ -400,7 +402,9 @@ export function InvoiceDetailPage({ id }: { id: number }) {
               </div>
             ))}
             {!d.payments.length && (
-              <p className="text-sm text-muted-foreground">Chưa có thanh toán.</p>
+              <p className="text-sm text-muted-foreground">
+                Chưa có thanh toán.
+              </p>
             )}
           </Card>
           <Card title="Lịch sử thay đổi">

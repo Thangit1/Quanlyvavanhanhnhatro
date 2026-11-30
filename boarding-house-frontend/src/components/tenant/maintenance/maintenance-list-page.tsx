@@ -94,7 +94,7 @@ export function MaintenanceListPage() {
       {summary.isError ? (
         <ErrorState onRetry={() => void summary.refetch()} />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <Card
             icon={Wrench}
             title="Đang mở"
@@ -215,17 +215,12 @@ export function MaintenanceListPage() {
       ) : !list.data?.content.length ? (
         <EmptyState text="Bạn chưa có yêu cầu sửa chữa phù hợp." />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {list.data.content.map((x) => (
-            <article
-              key={x.id}
-              className="surface-card p-5 sm:p-6 "
-            >
+            <article key={x.id} className="surface-card p-5 sm:p-6 ">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs font-bold text-link">
-                    {x.requestCode}
-                  </p>
+                  <p className="text-xs font-bold text-link">{x.requestCode}</p>
                   <h2 className="mt-1 text-lg font-bold text-foreground">
                     {x.title}
                   </h2>

@@ -207,7 +207,9 @@ export function ReportDetailPage({ type }: { type: string }) {
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-sm text-muted-foreground">Báo cáo / {title}</p>
-            <h1 className="mt-1 text-3xl font-black text-foreground">{title}</h1>
+            <h1 className="mt-1 text-3xl font-black text-foreground">
+              {title}
+            </h1>
             <p className="mt-2 text-sm text-muted-foreground">{description}</p>
           </div>
           <div className="flex gap-2">

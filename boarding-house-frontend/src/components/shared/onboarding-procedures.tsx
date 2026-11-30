@@ -38,23 +38,20 @@ export function OnboardingProcedures({
           <h3 className="font-semibold">Hoàn tất thủ tục thuê phòng</h3>
           <ol className="grid gap-3 md:grid-cols-2">
             {d.procedureSteps.map((s, i) => (
-              <li
-                key={s.key}
-                className="rounded-xl border bg-card p-3 text-sm"
-              >
+              <li key={s.key} className="rounded-xl border bg-card p-3 text-sm">
                 <p className="font-semibold">
                   {i + 1}. {s.label}
                 </p>
                 <p
                   className={
-                    s.status === "COMPLETED"
-                      ? "text-success"
-                      : "text-warning"
+                    s.status === "COMPLETED" ? "text-success" : "text-warning"
                   }
                 >
                   {states[s.status] ?? s.status}
                 </p>
-                <p className="mt-1 text-secondary-foreground">{s.description}</p>
+                <p className="mt-1 text-secondary-foreground">
+                  {s.description}
+                </p>
                 {s.completedAt && <p>{formatDate(s.completedAt, true)}</p>}
                 {s.status !== "COMPLETED" && s.status !== "NOT_APPLICABLE" && (
                   <a

@@ -641,7 +641,9 @@ function Metric({
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-sm text-muted-foreground">{label}</p>
-          <p className="mt-2 text-3xl font-extrabold text-foreground">{value}</p>
+          <p className="mt-2 text-3xl font-extrabold text-foreground">
+            {value}
+          </p>
         </div>
         <span
           className={`grid size-10 place-items-center rounded-xl ${colors[tone]}`}

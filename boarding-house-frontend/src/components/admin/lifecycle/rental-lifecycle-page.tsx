@@ -54,7 +54,11 @@ const nextYear = `${Number(today.slice(0, 4)) + 1}${today.slice(4)}`;
 
 export function RentalLifecyclePage() {
   const params = useSearchParams();
-  return params.get("tab") === "checkout" ? <CheckoutWorkspace /> : <RentalLifecycleBoardPage />;
+  return params.get("tab") === "checkout" ? (
+    <CheckoutWorkspace />
+  ) : (
+    <RentalLifecycleBoardPage />
+  );
 }
 function RentalLifecycleBoardPage() {
   const router = useRouter();
@@ -113,7 +117,11 @@ function RentalLifecycleBoardPage() {
             propertyId={propertyId}
             setPropertyId={setPropertyId}
             tab={tab}
-            setTab={(next) => next === "checkout" ? router.push("/admin/checkouts") : setTab(next)}
+            setTab={(next) =>
+              next === "checkout"
+                ? router.push("/admin/checkouts")
+                : setTab(next)
+            }
             setDialog={setDialog}
             mutations={mutations}
           />
@@ -152,12 +160,7 @@ function Board({
   mutations: ReturnType<typeof useRentalLifecycleMutations>;
 }) {
   const cards = [
-    [
-      "Đang giữ chỗ",
-      data.summary.reserved,
-      KeyRound,
-      "bg-accent text-link",
-    ],
+    ["Đang giữ chỗ", data.summary.reserved, KeyRound, "bg-accent text-link"],
     [
       "Chờ nhận phòng",
       data.summary.awaitingCheckin,
@@ -217,10 +220,7 @@ function Board({
       </section>
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
         {cards.map(([label, value, Icon, color]) => (
-          <article
-            key={label}
-            className="surface-card p-4 "
-          >
+          <article key={label} className="surface-card p-4 ">
             <span
               className={`grid size-9 place-items-center rounded-xl ${color}`}
             >

@@ -44,7 +44,13 @@ export const accountantService = {
         headers: key ? { "Idempotency-Key": key } : undefined,
       }),
     ),
-  createPayment: ({ payload, idempotencyKey }: { payload: object; idempotencyKey: string }) =>
+  createPayment: ({
+    payload,
+    idempotencyKey,
+  }: {
+    payload: object;
+    idempotencyKey: string;
+  }) =>
     unwrap<Record<string, unknown>>(
       apiClient.post("/accountant/payments", payload, {
         headers: { "Idempotency-Key": idempotencyKey },

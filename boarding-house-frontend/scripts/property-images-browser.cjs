@@ -4,7 +4,11 @@ const fs = require("node:fs"),
   path = require("node:path"),
   assert = require("node:assert/strict");
 const ready = JSON.parse(
-  fs.readFileSync("D:/DATN/prompt12-browser-ready.json", "utf8"),
+  fs.readFileSync(
+    (process.env.BROWSER_TEST_ARTIFACTS || require("node:os").tmpdir()) +
+      "/prompt12-browser-ready.json",
+    "utf8",
+  ),
 );
 assert.match(ready.api, /^http:\/\/127\.0\.0\.1:(?!8080\b)\d+\/api$/);
 const out = path.resolve(__dirname, "../../docs/qa/property-images");
@@ -92,7 +96,11 @@ async function file(name) {
   });
   await command("DOM.setFileInputFiles", {
     nodeId: node.nodeId,
-    files: ["D:/DATN/prompt12-fixtures/" + name],
+    files: [
+      (process.env.BROWSER_TEST_ARTIFACTS || require("node:os").tmpdir()) +
+        "/prompt12-fixtures/" +
+        name,
+    ],
   });
 }
 async function field(label, value) {
@@ -325,7 +333,10 @@ async function main() {
   await test("TC04 drag and drop WEBP", async () => {
     await edit();
     const b64 = fs
-      .readFileSync("D:/DATN/prompt12-fixtures/valid.webp")
+      .readFileSync(
+        (process.env.BROWSER_TEST_ARTIFACTS || require("node:os").tmpdir()) +
+          "/prompt12-fixtures/valid.webp",
+      )
       .toString("base64");
     await evaluate(
       `(()=>{const bytes=Uint8Array.from(atob(${JSON.stringify(b64)}),c=>c.charCodeAt(0));const transfer=new DataTransfer();transfer.items.add(new File([bytes],'dropped.webp',{type:'image/webp'}));document.querySelector('section[aria-label="Ảnh đại diện nhà trọ"] div').dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer:transfer}));})()`,
@@ -472,7 +483,8 @@ main()
       ),
     );
     fs.writeFileSync(
-      "D:/DATN/prompt12-browser-complete.json",
+      (process.env.BROWSER_TEST_ARTIFACTS || require("node:os").tmpdir()) +
+        "/prompt12-browser-complete.json",
       JSON.stringify({ runId: ready.runId, status }),
     );
     socket?.close();

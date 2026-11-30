@@ -184,14 +184,15 @@ export function LoginForm() {
             className={`h-12 w-full rounded-xl border bg-muted px-4 text-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 transition placeholder:text-muted-foreground focus:bg-card focus:ring-4 disabled:opacity-60 ${errors.email ? "border-danger focus:border-danger focus:ring-red-100" : "border-input focus:border-blue-600 focus:ring-ring"}`}
           />
           {errors.email && (
-            <p className="mt-1.5 text-sm text-danger">
-              {errors.email.message}
-            </p>
+            <p className="mt-1.5 text-sm text-danger">{errors.email.message}</p>
           )}
         </div>
         <div>
           <div className="mb-2 flex items-center justify-between">
-            <label htmlFor="password" className="font-semibold text-secondary-foreground">
+            <label
+              htmlFor="password"
+              className="font-semibold text-secondary-foreground"
+            >
               Mật khẩu
             </label>
             <Link

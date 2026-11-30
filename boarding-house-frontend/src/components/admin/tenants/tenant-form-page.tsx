@@ -290,7 +290,10 @@ export function TenantFormPage({ tenantId }: { tenantId?: number }) {
                     : "Kiểm tra hồ sơ trùng theo điện thoại"}
                 </button>
                 {duplicateNotice && (
-                  <p role="status" className="text-sm text-secondary-foreground">
+                  <p
+                    role="status"
+                    className="text-sm text-secondary-foreground"
+                  >
                     {duplicateNotice}
                   </p>
                 )}
@@ -466,9 +469,7 @@ export function TenantFormPage({ tenantId }: { tenantId?: number }) {
             {step === 2 &&
               (editing ? (
                 <div className="rounded-xl bg-accent p-6 text-sm text-secondary-foreground">
-                  <p className="font-bold text-link">
-                    Xác nhận cập nhật hồ sơ
-                  </p>
+                  <p className="font-bold text-link">Xác nhận cập nhật hồ sơ</p>
                   <p className="mt-2">
                     Thông tin cư trú và hợp đồng không bị thay đổi trong thao
                     tác này.

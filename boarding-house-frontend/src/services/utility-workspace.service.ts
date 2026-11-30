@@ -1,4 +1,22 @@
 import { apiClient, type ApiEnvelope } from "./api-client";
+export type UtilityPortal = "admin" | "accountant";
+export type UtilityAiExplainRequest = {
+  propertyId: number;
+  contractId: number;
+  period: string;
+  type: "ELECTRICITY" | "WATER";
+  currentConsumption: number;
+};
+/** Giải thích của AI cho một cảnh báo điện nước — chỉ để tham khảo. */
+export type UtilityAiExplanation = {
+  status: "EXPLAINED" | "ERROR";
+  resultCode: string;
+  mode: string;
+  summary: string | null;
+  likelyCauses: string[];
+  suggestedChecks: string[];
+  requiresHumanReview: boolean;
+};
 export type UtilityRecord = Record<string, string | number | boolean | null>;
 export type UtilityRow = {
   id: number;
@@ -102,6 +120,33 @@ export const utilityWorkspaceService = {
       await apiClient.post<ApiEnvelope<UtilityResult[]>>(
         "/admin/monthly-billing/workspace/readings",
         { rows },
+      )
+    ).data.data;
+  },
+  async aiAvailability(
+    propertyId: number,
+    portal: UtilityPortal = "admin",
+    signal?: AbortSignal,
+  ) {
+    return (
+      await apiClient.get<ApiEnvelope<{ available: boolean; reason: string }>>(
+        `/${portal}/monthly-billing/workspace/ai-availability`,
+        { params: { propertyId }, signal },
+      )
+    ).data.data;
+  },
+  async aiExplanation(
+    payload: UtilityAiExplainRequest,
+    portal: UtilityPortal = "admin",
+  ) {
+    return (
+      await apiClient.post<ApiEnvelope<UtilityAiExplanation>>(
+        `/${portal}/monthly-billing/workspace/ai-explanation`,
+        payload,
+        {
+          timeout: 25000,
+          headers: { "Idempotency-Key": crypto.randomUUID() },
+        },
       )
     ).data.data;
   },

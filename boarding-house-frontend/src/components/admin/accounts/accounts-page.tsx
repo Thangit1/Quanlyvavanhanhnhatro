@@ -387,7 +387,9 @@ export function AccountsWorkspace({
             </AccountField>
           </div>
           {tab === "permissions" && (
-            <div className={`${card} text-sm leading-6 text-secondary-foreground`}>
+            <div
+              className={`${card} text-sm leading-6 text-secondary-foreground`}
+            >
               <ShieldCheck className="mb-2 size-6 text-link" />
               Chọn nhân sự → Phân công → Chọn nhà trọ hoặc khu vực → Chọn quyền
               → Xác nhận. Quyền kế toán áp dụng cho toàn bộ nhà trọ được giao
@@ -719,7 +721,9 @@ export function AccountsWorkspace({
                 key={h.id}
               >
                 <p className="font-semibold">{h.action}</p>
-                <p className="mt-1 break-words text-secondary-foreground">{h.reason}</p>
+                <p className="mt-1 break-words text-secondary-foreground">
+                  {h.reason}
+                </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {h.occurred_at} · {h.resource_type} #{h.resource_id}
                 </p>

@@ -98,7 +98,7 @@ export function CoOccupantDetailPage({ occupantId }: { occupantId: number }) {
           </button>
         )}
       </section>
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <section className="surface-card p-5 sm:p-6">
           <h2 className="text-lg font-black">Thông tin cơ bản</h2>
           <dl className="mt-4 space-y-4 text-sm">
@@ -264,9 +264,7 @@ function Info({
   return (
     <div className="flex gap-3">
       {icon && (
-        <span className="mt-0.5 [&>svg]:size-4 [&>svg]:text-link">
-          {icon}
-        </span>
+        <span className="mt-0.5 [&>svg]:size-4 [&>svg]:text-link">{icon}</span>
       )}
       <div>
         <dt className="text-muted-foreground">{name}</dt>

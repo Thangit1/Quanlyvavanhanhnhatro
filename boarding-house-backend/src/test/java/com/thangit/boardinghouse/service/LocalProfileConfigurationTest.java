@@ -27,7 +27,8 @@ class LocalProfileConfigurationTest {
     @Test void localKeepsGmailAndOnlyPaymentPropertiesConsumedByTheCode() throws Exception {
         var local=load("application-local.yml");var mail=section(section(local,"spring"),"mail");
         assertEquals("smtp.gmail.com",mail.get("host"));assertEquals(587,mail.get("port"));
-        assertEquals("${MAIL_USERNAME}",mail.get("username"));assertEquals("${MAIL_PASSWORD}",mail.get("password"));
+        // Mặc định rỗng: profile local khởi động được khi chưa có Gmail; gửi thư khi đó trả SMTP_CREDENTIALS_MISSING (README).
+        assertEquals("${MAIL_USERNAME:}",mail.get("username"));assertEquals("${MAIL_PASSWORD:}",mail.get("password"));
         var payments=section(section(local,"app"),"payments");
         assertEquals("${PAYMENT_SIMULATION_ENABLED:false}",payments.get("simulation-enabled"));
         assertFalse(payments.containsKey("vnpay"));assertFalse(payments.containsKey("momo"));

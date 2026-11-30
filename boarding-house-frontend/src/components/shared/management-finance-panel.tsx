@@ -31,10 +31,7 @@ export function FinancialSummary({
       </p>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {Object.entries(labels).map(([key, label]) => (
-          <div
-            key={key}
-            className="surface-card p-4"
-          >
+          <div key={key} className="surface-card p-4">
             <p className="text-xs text-muted-foreground">{label}</p>
             <p className="mt-2 font-semibold text-foreground">
               {summary[key] == null ? "—" : formatCurrency(summary[key])}

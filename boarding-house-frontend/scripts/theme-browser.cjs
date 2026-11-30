@@ -4,7 +4,11 @@ const fs = require("node:fs"),
   path = require("node:path"),
   assert = require("node:assert/strict");
 const accounts = JSON.parse(
-  fs.readFileSync("D:/DATN/prompt11-browser-ready.json", "utf8"),
+  fs.readFileSync(
+    (process.env.BROWSER_TEST_ARTIFACTS || require("node:os").tmpdir()) +
+      "/prompt11-browser-ready.json",
+    "utf8",
+  ),
 );
 const phase = process.argv[2] || "after",
   origin = "http://127.0.0.1:13000",

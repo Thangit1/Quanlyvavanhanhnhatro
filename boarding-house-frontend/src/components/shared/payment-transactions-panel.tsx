@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useScopedQuery } from "@/hooks/use-scoped-query";
 import { apiClient, type ApiEnvelope } from "@/services/api-client";
 import { apiErrorMessage } from "@/lib/api-error";
+import { MOMO_MOCK_LABEL } from "@/components/tenant/invoices/momo-mock-checkout";
 type Transaction = {
   id: number;
   invoice_code?: string;
@@ -71,7 +72,7 @@ export function PaymentTransactionsPanel({
     }
   }
   return (
-    <section className="surface-card mx-auto my-6 max-w-7xl space-y-4 p-4 sm:p-6">
+    <section className="surface-card mx-auto my-6 w-full min-w-0 max-w-7xl space-y-4 p-4 sm:p-6">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-xl font-bold">Giao dịch và đối soát thanh toán</h2>
         <button
@@ -96,7 +97,7 @@ export function PaymentTransactionsPanel({
           Chưa có giao dịch gateway hoặc giả lập.
         </p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="max-w-full overflow-x-auto">
           <table className="w-full min-w-[700px] text-sm">
             <thead>
               <tr className="border-b text-left">
@@ -113,7 +114,9 @@ export function PaymentTransactionsPanel({
                 <tr key={row.id} className="border-b">
                   <td className="p-3">{row.invoice_code ?? `#${row.id}`}</td>
                   <td>
-                    {row.provider === "SIMULATED" ? "Giả lập" : row.provider}
+                    {row.provider === "SIMULATED"
+                      ? MOMO_MOCK_LABEL
+                      : row.provider}
                     <span className="block text-xs text-muted-foreground">
                       {row.environment === "TEST"
                         ? "Thử nghiệm — không thu tiền thật"

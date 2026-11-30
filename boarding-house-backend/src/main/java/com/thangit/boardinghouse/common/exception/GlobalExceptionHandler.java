@@ -61,6 +61,14 @@ public class GlobalExceptionHandler {
                 "Tham số yêu cầu không hợp lệ hoặc còn thiếu.", "INVALID_REQUEST_PARAMETERS", List.of()));
     }
 
+    /** Thiếu header bắt buộc (vd Idempotency-Key) là lỗi của client → 400, không phải 500. */
+    @ExceptionHandler(org.springframework.web.bind.MissingRequestHeaderException.class)
+    public ResponseEntity<ApiErrorResponse> handleMissingHeader(org.springframework.web.bind.MissingRequestHeaderException exception) {
+        String code = "Idempotency-Key".equalsIgnoreCase(exception.getHeaderName()) ? "IDEMPOTENCY_KEY_REQUIRED" : "REQUEST_HEADER_REQUIRED";
+        return ResponseEntity.badRequest().body(ApiErrorResponse.of(
+                "Thiếu header bắt buộc: " + exception.getHeaderName() + ".", code, List.of()));
+    }
+
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiErrorResponse> handleUnreadableBody(HttpMessageNotReadableException exception) {
         return ResponseEntity.badRequest().body(

@@ -5,7 +5,10 @@ const fs = require("node:fs"),
   assert = require("node:assert/strict"),
   { spawn } = require("node:child_process");
 const origin = process.env.MANAGEMENT_BROWSER_ORIGIN || "http://localhost:3000";
-const profile = fs.mkdtempSync("D:/DATN/checkouts-browser-profile-");
+const profile = fs.mkdtempSync(
+  (process.env.BROWSER_TEST_ARTIFACTS || require("node:os").tmpdir()) +
+    "/checkouts-browser-profile-",
+);
 const browserProcess = spawn(
   process.env.MANAGEMENT_BROWSER_PATH ||
     "C:/Program Files/Google/Chrome/Application/chrome.exe",
@@ -63,8 +66,9 @@ function checkoutApi(request) {
   const u = new URL(request.url),
     p = u.pathname;
   if (p.includes("/deposit-ledger")) return [200, []];
-  if (p.endsWith("/accountant/account")) return [200,{properties:reportProps}];
-  if (p.endsWith("/accountant/notifications")) return [200,[]];
+  if (p.endsWith("/accountant/account"))
+    return [200, { properties: reportProps }];
+  if (p.endsWith("/accountant/notifications")) return [200, []];
   if (p.includes("/checkout-workspace/options"))
     return [
       200,
@@ -484,7 +488,11 @@ async function intercept(event) {
 
     async function go(route) {
       await command("Page.navigate", { url: origin + route });
-      await until(route.startsWith("/accountant") ? "!!document.querySelector('h1')" : "!!document.querySelector('main')");
+      await until(
+        route.startsWith("/accountant")
+          ? "!!document.querySelector('h1')"
+          : "!!document.querySelector('main')",
+      );
     }
     async function fill(selector, value) {
       await evaluate(
@@ -551,7 +559,28 @@ async function intercept(event) {
       )),
     );
     cases.push("print-document-has-source-contract-without-identity-fields");
-    await evaluate("document.body.dataset.checkoutPrint='true'");await command("Emulation.setEmulatedMedia",{media:"print"});assert.equal(await evaluate("getComputedStyle(document.querySelector('.checkout-print')).display"),"block");const pdf=await command("Page.printToPDF",{printBackground:true});assert.ok(Buffer.from(pdf.data,"base64").subarray(0,4).equals(Buffer.from("%PDF")));fs.mkdirSync("../docs/qa/checkouts-redesign",{recursive:true});fs.writeFileSync("../docs/qa/checkouts-redesign/fixture-print.pdf",Buffer.from(pdf.data,"base64"));await evaluate("delete document.body.dataset.checkoutPrint");await command("Emulation.setEmulatedMedia",{media:""});cases.push("browser-print-media-and-pdf-output");
+    await evaluate("document.body.dataset.checkoutPrint='true'");
+    await command("Emulation.setEmulatedMedia", { media: "print" });
+    assert.equal(
+      await evaluate(
+        "getComputedStyle(document.querySelector('.checkout-print')).display",
+      ),
+      "block",
+    );
+    const pdf = await command("Page.printToPDF", { printBackground: true });
+    assert.ok(
+      Buffer.from(pdf.data, "base64")
+        .subarray(0, 4)
+        .equals(Buffer.from("%PDF")),
+    );
+    fs.mkdirSync("../docs/qa/checkouts-redesign", { recursive: true });
+    fs.writeFileSync(
+      "../docs/qa/checkouts-redesign/fixture-print.pdf",
+      Buffer.from(pdf.data, "base64"),
+    );
+    await evaluate("delete document.body.dataset.checkoutPrint");
+    await command("Emulation.setEmulatedMedia", { media: "" });
+    cases.push("browser-print-media-and-pdf-output");
     fs.mkdirSync("../docs/qa/checkouts-redesign", { recursive: true });
     const desktop = await command("Page.captureScreenshot", { format: "png" });
     fs.writeFileSync(
@@ -589,8 +618,15 @@ async function intercept(event) {
     role = "ACCOUNTANT";
     await go("/accountant/checkouts");
     await until("document.body.innerText.includes('CO-701')");
-    assert.equal(await evaluate("document.querySelectorAll('aside').length"), 1);
-    assert.ok(await evaluate(`!!document.querySelector('a[href="/accountant/checkouts"]')`));
+    assert.equal(
+      await evaluate("document.querySelectorAll('aside').length"),
+      1,
+    );
+    assert.ok(
+      await evaluate(
+        `!!document.querySelector('a[href="/accountant/checkouts"]')`,
+      ),
+    );
     cases.push("accountant-route-one-shell-and-navigation");
     assert.deepEqual(exceptions, []);
     console.log(

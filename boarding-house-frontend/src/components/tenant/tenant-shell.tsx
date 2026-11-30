@@ -12,6 +12,7 @@ import {
   UnreadBadge,
 } from "@/components/tenant/notifications/notification-bell";
 import { TenantUserMenu } from "@/components/tenant/tenant-user-menu";
+import { AssistantChat } from "@/components/assistant/assistant-chat";
 import { useAccountPreferences } from "@/hooks/use-tenant-account";
 import {
   isTenantNavigationActive,
@@ -154,6 +155,10 @@ export function TenantShell({ children }: { children: React.ReactNode }) {
           );
         })}
       </nav>
+      {/* Trợ lý AI trên mọi trang người thuê; backend chỉ đọc dữ liệu phòng đang thuê của phiên đăng nhập. */}
+      <div className="print:hidden">
+        <AssistantChat />
+      </div>
     </div>
   );
 }

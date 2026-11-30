@@ -28,7 +28,9 @@ export function Page({
     <main className="mx-auto max-w-[1500px] space-y-6 p-4 sm:p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-sm text-muted-foreground">Cổng kỹ thuật / {title}</p>
+          <p className="text-sm text-muted-foreground">
+            Cổng kỹ thuật / {title}
+          </p>
           <h1 className="mt-1 text-2xl font-black tracking-tight text-foreground sm:text-3xl">
             {title}
           </h1>
@@ -72,9 +74,7 @@ export function TaskCard({ task }: { task: TaskRow }) {
             <PriorityBadge priority={task.priority} />
             <StatusBadge status={task.status} />
             {task.overdue && (
-              <span className="text-xs font-semibold text-danger">
-                Quá SLA
-              </span>
+              <span className="text-xs font-semibold text-danger">Quá SLA</span>
             )}
           </div>
           <h3 className="mt-3 font-bold text-foreground group-hover:text-link">

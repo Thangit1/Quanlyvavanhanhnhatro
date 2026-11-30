@@ -35,6 +35,7 @@ public final class TenantMaintenanceRequests {
         @Min(1) @Max(5) int rating,@Min(1) @Max(5) Integer staffAttitudeRating,
         @Min(1) @Max(5) Integer resolutionTimeRating,@Size(max=2000) String comment,
         boolean assetWorking,@NotNull Long version) {}
+    public record AiSuggestionRequest(@NotNull Long roomId,@NotBlank @Size(min=5,max=200) String title,@NotBlank @Size(min=10,max=5000) String description,boolean consent) {}
     public record Reopen(@NotBlank @Size(min=10,max=1000) String reason,LocalDateTime recurringAt,
         @NotBlank @Pattern(regexp="LOW|MEDIUM|HIGH|URGENT") String currentPriority,
         LocalDateTime preferredServiceTime,@NotNull Long version) {}

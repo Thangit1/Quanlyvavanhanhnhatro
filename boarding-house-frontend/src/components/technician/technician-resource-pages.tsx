@@ -150,10 +150,7 @@ export function PreventivePage() {
       ) : q.data.length ? (
         <div className="grid gap-4 lg:grid-cols-2">
           {q.data.map((x) => (
-            <article
-              key={x.id}
-              className="surface-card p-5 sm:p-6"
-            >
+            <article key={x.id} className="surface-card p-5 sm:p-6">
               <div className="flex justify-between">
                 <span className="rounded-lg bg-accent p-2 text-link">
                   <CalendarDays />
@@ -172,7 +169,9 @@ export function PreventivePage() {
                   {new Date(x.nextRunDate).toLocaleDateString("vi-VN")}
                 </p>
                 <p>
-                  <span className="block text-xs text-muted-foreground">Chu kỳ</span>
+                  <span className="block text-xs text-muted-foreground">
+                    Chu kỳ
+                  </span>
                   {x.frequencyInterval} {x.frequencyType}
                 </p>
               </div>
@@ -367,10 +366,7 @@ export function MaterialRequestsPage() {
       ) : q.data.length ? (
         <div className="grid gap-4">
           {q.data.map((x) => (
-            <article
-              key={x.id}
-              className="surface-card p-5 sm:p-6"
-            >
+            <article key={x.id} className="surface-card p-5 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="text-xs font-semibold text-link">
@@ -490,10 +486,7 @@ export function PerformancePage() {
     >
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {metrics.map(([k, v]) => (
-          <article
-            key={k}
-            className="surface-card p-4"
-          >
+          <article key={k} className="surface-card p-4">
             <p className="text-sm text-muted-foreground">{k}</p>
             <p className="mt-2 text-2xl font-black">{v}</p>
           </article>
@@ -599,7 +592,9 @@ export function AccountPage() {
       description="Vai trò, nhóm, khu vực và hạn mức do quản lý cấu hình."
     >
       {error && (
-        <p className="rounded-xl bg-danger-muted p-3 text-sm text-danger">{error}</p>
+        <p className="rounded-xl bg-danger-muted p-3 text-sm text-danger">
+          {error}
+        </p>
       )}
       {notice && (
         <p className="rounded-xl bg-success-muted p-3 text-sm text-success">

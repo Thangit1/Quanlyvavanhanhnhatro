@@ -146,7 +146,9 @@ function ProfileForm({
         </p>
       )}
       <section className="surface-card p-5 sm:p-6 ">
-        <h2 className="text-base font-semibold text-foreground">Ảnh đại diện</h2>
+        <h2 className="text-base font-semibold text-foreground">
+          Ảnh đại diện
+        </h2>
         <div className="mt-4 flex flex-wrap items-center gap-4">
           <AccountAvatar
             name={initial.profile.fullName}
@@ -248,7 +250,9 @@ function ProfileForm({
         </div>
       </section>
       <section className="surface-card p-5 sm:p-6 ">
-        <h2 className="text-base font-semibold text-foreground">Thông tin liên hệ và nghề nghiệp</h2>
+        <h2 className="text-base font-semibold text-foreground">
+          Thông tin liên hệ và nghề nghiệp
+        </h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field
             label="Nghề nghiệp"
@@ -391,7 +395,9 @@ function ProfileForm({
           className="fixed inset-0 z-[70] grid place-items-end bg-slate-950/50 sm:place-items-center"
         >
           <section className="w-full rounded-t-3xl bg-card p-5 sm:max-w-lg sm:rounded-2xl">
-            <h2 className="text-lg font-semibold text-foreground">Yêu cầu đổi họ tên pháp lý</h2>
+            <h2 className="text-lg font-semibold text-foreground">
+              Yêu cầu đổi họ tên pháp lý
+            </h2>
             <p className="mt-1 text-sm text-muted-foreground">
               Dữ liệu chính thức chỉ thay đổi sau khi quản lý phê duyệt.
             </p>
@@ -501,8 +507,14 @@ function Field({
 function Read({ label, value }: { label: string; value?: string }) {
   return (
     <div>
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className={`mt-1 font-semibold ${value?"text-foreground":"text-muted-foreground"}`}>{value || "Chưa cập nhật"}</p>
+      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        {label}
+      </p>
+      <p
+        className={`mt-1 font-semibold ${value ? "text-foreground" : "text-muted-foreground"}`}
+      >
+        {value || "Chưa cập nhật"}
+      </p>
     </div>
   );
 }

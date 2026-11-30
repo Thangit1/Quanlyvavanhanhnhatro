@@ -63,6 +63,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/accountant/**").hasRole("ACCOUNTANT")
                         .requestMatchers("/api/technician/**").hasRole("TECHNICIAN")
                         .requestMatchers("/api/tenant/**").hasRole("TENANT")
+                        .requestMatchers("/api/assistant/**").hasAnyRole("OWNER", "MANAGER", "TENANT")
                         .anyRequest().authenticated())
                 .addFilterBefore(loginRateLimitFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new com.thangit.boardinghouse.security.AuthCsrfFilter(origins, json), UsernamePasswordAuthenticationFilter.class)

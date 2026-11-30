@@ -756,7 +756,9 @@ function MaterialsCosts({
             </p>
           ))}
           {!d.materials.length && (
-            <p className="mt-3 text-sm text-muted-foreground">Chưa ghi nhận vật tư.</p>
+            <p className="mt-3 text-sm text-muted-foreground">
+              Chưa ghi nhận vật tư.
+            </p>
           )}
         </section>
       </div>
@@ -811,10 +813,7 @@ function MaterialsCosts({
           <Submit label="Gửi chờ phê duyệt" />
         </form>
         {d.costs.map((x) => (
-          <section
-            key={x.id}
-            className="surface-card p-5 sm:p-6"
-          >
+          <section key={x.id} className="surface-card p-5 sm:p-6">
             <div className="flex justify-between">
               <h2 className="font-bold">{formatMoney(x.totalCost)}</h2>
               <span className="text-xs font-semibold text-warning">

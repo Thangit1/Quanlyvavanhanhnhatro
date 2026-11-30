@@ -61,7 +61,10 @@ function Dialog({
             <h2 id="dialog-title" className="text-xl font-bold text-foreground">
               {title}
             </h2>
-            <p id="dialog-description" className="mt-1 text-sm text-muted-foreground">
+            <p
+              id="dialog-description"
+              className="mt-1 text-sm text-muted-foreground"
+            >
               {description}
             </p>
           </div>

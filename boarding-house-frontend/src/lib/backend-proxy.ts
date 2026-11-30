@@ -1,3 +1,14 @@
+/**
+ * Origin công khai được tin cậy thêm (server-only), cách nhau dấu phẩy. Cần khi chạy sau tunnel/reverse proxy:
+ * trình duyệt gửi Origin https://<tên miền công khai> còn request.url là địa chỉ nội bộ http://...
+ */
+function allowedOrigins() {
+  return (process.env.AUTH_PROXY_ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((value) => value.trim().replace(/\/$/, ""))
+    .filter((value) => /^https?:\/\/[^/]+$/.test(value));
+}
+
 /** Optional same-origin BFF. The upstream is server configuration, never user input. */
 export async function proxyBackend(
   request: Request,
@@ -48,7 +59,9 @@ export async function proxyBackend(
   if (
     unsafe &&
     (request.headers.get("X-Auth-Request") !== "1" ||
-      (origin && origin !== new URL(request.url).origin))
+      (origin &&
+        origin !== new URL(request.url).origin &&
+        !allowedOrigins().includes(origin)))
   )
     return failure(
       403,

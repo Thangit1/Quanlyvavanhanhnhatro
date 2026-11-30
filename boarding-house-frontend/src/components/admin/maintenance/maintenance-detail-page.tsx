@@ -179,7 +179,10 @@ export function MaintenanceDetailPage({ id }: { id: number }) {
               ) : (
                 <div className="space-y-4">
                   {d.workLogs.map((x) => (
-                    <div key={x.id} className="border-l-2 border-accent-border pl-4">
+                    <div
+                      key={x.id}
+                      className="border-l-2 border-accent-border pl-4"
+                    >
                       <div className="flex justify-between gap-3">
                         <p className="font-bold">
                           Tiến độ {x.progressPercent}% · {x.actor.name}
@@ -228,9 +231,7 @@ export function MaintenanceDetailPage({ id }: { id: number }) {
                 <div key={x.id} className="mt-3 rounded-xl bg-accent p-4">
                   <div className="flex justify-between">
                     <b>Tổng chi phí</b>
-                    <b className="text-link">
-                      {formatCurrency(x.totalCost)}
-                    </b>
+                    <b className="text-link">{formatCurrency(x.totalCost)}</b>
                   </div>
                   <p className="mt-1 text-xs text-secondary-foreground">
                     Trách nhiệm: {x.responsibility} · {x.approvalStatus}
@@ -608,7 +609,9 @@ function Card({
 function Info({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-xs font-bold uppercase text-muted-foreground">{label}</dt>
+      <dt className="text-xs font-bold uppercase text-muted-foreground">
+        {label}
+      </dt>
       <dd className="mt-1 font-semibold text-foreground">{value}</dd>
     </div>
   );

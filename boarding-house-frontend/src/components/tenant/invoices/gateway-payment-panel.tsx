@@ -1,35 +1,30 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useScopedQuery } from "@/hooks/use-scoped-query";
-import { apiClient, type ApiEnvelope } from "@/services/api-client";
 import { apiErrorMessage } from "@/lib/api-error";
-type Gateway = { provider: string; environment: string };
-type Session = {
-  id: number;
-  provider: string;
-  environment: string;
-  status: string;
-  checkout_url?: string;
-  realMoney?: boolean;
-  amount?: number;
-};
+import {
+  useGatewayActions,
+  useInvoiceGateways,
+} from "@/hooks/use-tenant-gateway";
+import type {
+  GatewaySession as Session,
+  MockOutcome,
+} from "@/services/tenant-gateway.service";
+import { MOMO_MOCK_LABEL, MomoMockCheckout } from "./momo-mock-checkout";
+
+const providerLabel = (provider: string) =>
+  provider === "SIMULATED" ? MOMO_MOCK_LABEL : provider;
+
 export function GatewayPaymentPanel({ invoiceId }: { invoiceId: number }) {
   const cache = useQueryClient();
-  const providers = useScopedQuery({
-    queryKey: ["invoice-gateways", invoiceId],
-    queryFn: async () =>
-      (
-        await apiClient.get<ApiEnvelope<Gateway[]>>(
-          `/tenant/invoices/${invoiceId}/gateways`,
-        )
-      ).data.data,
-  });
+  const providers = useInvoiceGateways(invoiceId);
+  const actions = useGatewayActions(invoiceId);
   const keys = useRef<Record<string, string>>({});
   const [session, setSession] = useState<Session>();
   const sessionId = session?.id;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const refreshSession = actions.refresh.mutateAsync;
   async function create(provider: string) {
     setBusy(true);
     setError("");
@@ -43,14 +38,12 @@ export function GatewayPaymentPanel({ invoiceId }: { invoiceId: number }) {
         keys.current[provider] = crypto.randomUUID();
       }
       keys.current[provider] ||= crypto.randomUUID();
-      const { data } = await apiClient.post<ApiEnvelope<Session>>(
-        provider === "SIMULATED"
-          ? `/tenant/invoices/${invoiceId}/simulation`
-          : `/tenant/invoices/${invoiceId}/gateway/${provider}`,
-        {},
-        { headers: { "Idempotency-Key": keys.current[provider] } },
+      setSession(
+        await actions.create.mutateAsync({
+          provider,
+          key: keys.current[provider],
+        }),
       );
-      setSession(data.data);
     } catch (failure) {
       setError(apiErrorMessage(failure));
     } finally {
@@ -60,11 +53,9 @@ export function GatewayPaymentPanel({ invoiceId }: { invoiceId: number }) {
   const refresh = useCallback(async () => {
     if (!sessionId) return;
     try {
-      const { data } = await apiClient.get<ApiEnvelope<Session>>(
-        `/tenant/gateway-sessions/${sessionId}`,
-      );
-      setSession(data.data);
-      if (data.data.realMoney || data.data.status === "SUCCEEDED") {
+      const data = await refreshSession(sessionId);
+      setSession(data);
+      if (data.realMoney || data.status === "SUCCEEDED") {
         void cache.invalidateQueries({
           queryKey: ["tenant-invoice", invoiceId],
         });
@@ -74,7 +65,7 @@ export function GatewayPaymentPanel({ invoiceId }: { invoiceId: number }) {
     } catch (failure) {
       setError(apiErrorMessage(failure));
     }
-  }, [sessionId, cache, invoiceId]);
+  }, [sessionId, cache, invoiceId, refreshSession]);
   useEffect(() => {
     if (session?.status !== "PENDING") return;
     const timer = setInterval(() => {
@@ -82,17 +73,12 @@ export function GatewayPaymentPanel({ invoiceId }: { invoiceId: number }) {
     }, 5000);
     return () => clearInterval(timer);
   }, [session?.status, refresh]);
-  async function change(outcome: "SUCCESS" | "FAILED" | "CANCELLED") {
+  async function change(outcome: MockOutcome) {
     if (!session) return;
     setBusy(true);
     setError("");
     try {
-      const simulated = session.provider === "SIMULATED";
-      const { data } = await apiClient.post<ApiEnvelope<Session>>(
-        `/tenant/gateway-sessions/${session.id}/${simulated ? "simulation-outcome" : "cancel"}`,
-        simulated ? { outcome } : {},
-      );
-      setSession(data.data);
+      setSession(await actions.change.mutateAsync({ session, outcome }));
     } catch (failure) {
       setError(apiErrorMessage(failure));
     } finally {
@@ -100,24 +86,29 @@ export function GatewayPaymentPanel({ invoiceId }: { invoiceId: number }) {
     }
   }
   if (!providers.data?.length && !providers.isError) return null;
+  const simulated = session?.provider === "SIMULATED";
   return (
     <section className="surface-card space-y-3 p-6">
       <h2 className="text-xl font-bold">Cổng thanh toán</h2>
       <p className="text-sm text-muted-foreground">
         Chỉ IPN được xác minh mới cập nhật kết quả. Trang quay lại từ provider
-        không xác nhận đã thu tiền. Giao dịch TEST được lưu riêng và không ghi
-        thành tiền thực thu.
+        không xác nhận đã thu tiền. Giao dịch TEST và {MOMO_MOCK_LABEL} được lưu
+        riêng và không ghi thành tiền thực thu.
       </p>
       <div className="flex flex-wrap gap-3">
         {providers.data?.map((item) => (
           <button
             key={item.provider}
             disabled={busy || session?.status === "REVIEW_REQUIRED"}
-            className="rounded-xl border border-input px-4 py-3 font-semibold text-link disabled:opacity-50"
+            className={
+              item.provider === "SIMULATED"
+                ? "rounded-xl border border-[#a50064]/40 px-4 py-3 font-semibold text-[#a50064] disabled:opacity-50"
+                : "rounded-xl border border-input px-4 py-3 font-semibold text-link disabled:opacity-50"
+            }
             onClick={() => void create(item.provider)}
           >
             {item.provider === "SIMULATED"
-              ? "Giả lập — không thu tiền thật"
+              ? `${MOMO_MOCK_LABEL} — không thu tiền thật`
               : `${item.provider} · ${item.environment === "TEST" ? "Thử nghiệm" : "Thực tế"}`}
           </button>
         ))}
@@ -125,28 +116,18 @@ export function GatewayPaymentPanel({ invoiceId }: { invoiceId: number }) {
       {session && (
         <div className="rounded-xl bg-muted p-4 text-sm">
           <p>
-            {session.provider === "SIMULATED" ? "Giả lập" : session.provider} ·{" "}
-            {session.environment} · {session.status}
+            {providerLabel(session.provider)} · {session.environment} ·{" "}
+            {session.status}
           </p>
-          {session.provider === "SIMULATED" && session.status === "PENDING" && (
-            <div className="mt-3 flex flex-wrap gap-3">
-              <button
-                disabled={busy}
-                className="rounded-xl bg-primary px-4 py-2 text-white disabled:opacity-50"
-                onClick={() => void change("SUCCESS")}
-              >
-                Giả lập thành công
-              </button>
-              <button
-                disabled={busy}
-                className="rounded-xl border px-4 py-2 disabled:opacity-50"
-                onClick={() => void change("FAILED")}
-              >
-                Giả lập thất bại
-              </button>
-            </div>
+          {simulated && session.status === "PENDING" && (
+            <MomoMockCheckout
+              sessionId={session.id}
+              amount={session.amount}
+              busy={busy}
+              onOutcome={(outcome) => void change(outcome)}
+            />
           )}
-          {session.status === "PENDING" && (
+          {!simulated && session.status === "PENDING" && (
             <button
               disabled={busy}
               className="mt-3 rounded-xl border px-4 py-2 disabled:opacity-50"
@@ -155,7 +136,7 @@ export function GatewayPaymentPanel({ invoiceId }: { invoiceId: number }) {
               Ngừng phiên này
             </button>
           )}
-          {session.provider !== "SIMULATED" &&
+          {!simulated &&
             session.checkout_url &&
             session.status === "PENDING" && (
               <a
@@ -168,13 +149,16 @@ export function GatewayPaymentPanel({ invoiceId }: { invoiceId: number }) {
                 {session.environment === "TEST" ? "sandbox" : "provider"}
               </a>
             )}
-          <button className="ml-4 underline" onClick={() => void refresh()}>
-            Kiểm tra kết quả IPN
-          </button>
+          {!simulated && (
+            <button className="ml-4 underline" onClick={() => void refresh()}>
+              Kiểm tra kết quả IPN
+            </button>
+          )}
           {session.status === "TEST_SUCCEEDED" && (
             <p className="mt-2 text-warning">
-              Sandbox thành công; hóa đơn thật vẫn giữ công nợ và cần giao dịch
-              thực tế đã xác minh để tất toán.
+              {simulated
+                ? `${MOMO_MOCK_LABEL}: thanh toán thành công (demo). Hóa đơn thật vẫn giữ công nợ; cần giao dịch thực tế đã xác minh để tất toán.`
+                : "Sandbox thành công; hóa đơn thật vẫn giữ công nợ và cần giao dịch thực tế đã xác minh để tất toán."}
             </p>
           )}
           {session.status === "FAILED" && (

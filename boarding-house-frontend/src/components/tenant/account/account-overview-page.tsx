@@ -49,9 +49,7 @@ export function AccountOverviewPage() {
     <main className="mx-auto max-w-7xl space-y-6 p-4 pb-28 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-sm font-bold text-link">
-            Trang chủ / Tài khoản
-          </p>
+          <p className="text-sm font-bold text-link">Trang chủ / Tài khoản</p>
           <h1 className="mt-1 text-3xl font-black text-foreground">
             Tài khoản của tôi
           </h1>
@@ -112,7 +110,7 @@ export function AccountOverviewPage() {
           </div>
         )}
       </section>
-      <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_320px]">
         <div className="space-y-5">
           <section className="surface-card p-5 sm:p-6 ">
             <h2 className="text-xl font-black">Thông tin cư trú hiện tại</h2>
@@ -174,7 +172,7 @@ export function AccountOverviewPage() {
               </p>
             )}
           </section>
-          <section className="grid gap-3 sm:grid-cols-2">
+          <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {quick.map(([name, href, Icon]) => (
               <Link
                 key={href}

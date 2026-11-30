@@ -440,7 +440,10 @@ export function OperationsWorkspace({
           )}
         </PageToolbar>
         {error && (
-          <p role="alert" className="rounded-xl bg-danger-muted p-4 text-danger">
+          <p
+            role="alert"
+            className="rounded-xl bg-danger-muted p-4 text-danger"
+          >
             {error}
           </p>
         )}

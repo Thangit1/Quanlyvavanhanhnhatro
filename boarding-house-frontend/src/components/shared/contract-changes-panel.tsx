@@ -268,7 +268,9 @@ export function ContractChangesPanel({
             </details>
           )}
           {!data.requests.length && (
-            <p className="text-sm text-muted-foreground">Chưa có hồ sơ thay đổi.</p>
+            <p className="text-sm text-muted-foreground">
+              Chưa có hồ sơ thay đổi.
+            </p>
           )}
           {data.requests.map((q) => (
             <article
