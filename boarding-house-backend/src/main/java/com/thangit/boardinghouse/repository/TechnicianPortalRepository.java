@@ -131,6 +131,13 @@ public class TechnicianPortalRepository {
     public int pause(long userId,long taskId,long version,String status,String reason){return jdbc.sql("UPDATE maintenance_requests m SET status=:status,paused_at=NOW(),pause_reason=:reason,version=version+1 WHERE id=:taskId AND version=:version AND status='IN_PROGRESS' AND "+ASSIGNED).param("status",status).param("reason",reason).param("taskId",taskId).param("version",version).param("userId",userId).update();}
     public int bump(long userId,long taskId,long version){return jdbc.sql("UPDATE maintenance_requests m SET version=version+1 WHERE id=:taskId AND version=:version AND status NOT IN ('RESOLVED','CANCELLED','REJECTED','INSPECTION_PENDING','COMPLETED') AND "+ASSIGNED).param("taskId",taskId).param("version",version).param("userId",userId).update();}
     public void history(long taskId,long userId,String action,String before,String after,String description){jdbc.sql("INSERT INTO maintenance_history(maintenance_request_id,action,previous_status,new_status,description,visibility,performed_by) VALUES(:id,:action,:before,:after,:description,'TENANT_VISIBLE',:userId)").param("id",taskId).param("action",action).param("before",before).param("after",after).param("description",description).param("userId",userId).update();}
+    /** Thông báo trong app cho người thuê đã gửi yêu cầu; bấm vào mở chi tiết yêu cầu. */
+    public void notifyTenant(long taskId,String title,String message){jdbc.sql("""
+        INSERT INTO notifications(user_id,title,content,type,category,property_id,room_id,reference_type,reference_id,action_type,action_label)
+        SELECT tenant_id,:title,CONCAT('Yêu cầu ',code,' (',title,'): ',:message),'MAINTENANCE','MAINTENANCE',property_id,room_id,
+          'MAINTENANCE_REQUEST',id,'VIEW_MAINTENANCE','Xem yêu cầu'
+        FROM maintenance_requests WHERE id=:taskId AND tenant_id IS NOT NULL
+        """).param("taskId",taskId).param("title",title).param("message",message).update();}
     public void notifyManagers(long taskId,String title,String content,String type){jdbc.sql("""
         INSERT INTO notifications(user_id,title,content,type)
         SELECT DISTINCT x.user_id,:title,:content,:type FROM (

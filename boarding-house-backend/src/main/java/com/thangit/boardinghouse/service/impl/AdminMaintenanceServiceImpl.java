@@ -58,7 +58,7 @@ public class AdminMaintenanceServiceImpl implements AdminMaintenanceService {
     public Detail triage(AuthenticatedUser p,long id,TriageRequest r){write(p);Map<String,Object>m=accessible(p,id,true);validateCategory(r.category());validatePriority(r.priority());changed(repository.updateTriage(id,r.category(),r.priority(),r.slaDueAt(),r.safetyRisk(),r.version()));history(id,p,"TRIAGED",s(m,"status"),"TRIAGED","Đã phân loại sự cố và thiết lập SLA");return detail(p,id);}
 
     @Override @Transactional
-    public Detail assign(AuthenticatedUser p,long id,AssignRequest r){write(p);Map<String,Object>m=accessible(p,id,true);if(!repository.technicianAt(r.technicianId(),l(m,"property_id")))throw bad("TECHNICIAN_INVALID","Nhân viên kỹ thuật không tồn tại hoặc đã ngừng hoạt động.");changed(repository.assign(id,r.technicianId(),p.id(),r.note(),r.version()));history(id,p,"ASSIGNED",s(m,"status"),"ASSIGNED","Đã phân công nhân viên kỹ thuật");if(r.plannedStart()!=null&&r.plannedEnd()!=null){long version=r.version()+1;changed(repository.schedule(id,r.plannedStart(),r.plannedEnd(),(int)Math.max(15,ChronoUnit.MINUTES.between(r.plannedStart(),r.plannedEnd())),false,r.note(),version));history(id,p,"SCHEDULED","ASSIGNED","SCHEDULED","Đã lên lịch từ thông tin phân công");}return detail(p,id);}
+    public Detail assign(AuthenticatedUser p,long id,AssignRequest r){write(p);Map<String,Object>m=accessible(p,id,true);if(!repository.technicianAt(r.technicianId(),l(m,"property_id")))throw bad("TECHNICIAN_INVALID","Nhân viên kỹ thuật không tồn tại hoặc đã ngừng hoạt động.");changed(repository.assign(id,r.technicianId(),p.id(),r.note(),r.version()));history(id,p,"ASSIGNED",s(m,"status"),"ASSIGNED","Đã phân công nhân viên kỹ thuật");repository.notifyTechnician(id,r.technicianId());if(r.plannedStart()!=null&&r.plannedEnd()!=null){long version=r.version()+1;changed(repository.schedule(id,r.plannedStart(),r.plannedEnd(),(int)Math.max(15,ChronoUnit.MINUTES.between(r.plannedStart(),r.plannedEnd())),false,r.note(),version));history(id,p,"SCHEDULED","ASSIGNED","SCHEDULED","Đã lên lịch từ thông tin phân công");}return detail(p,id);}
 
     @Override @Transactional
     public Detail schedule(AuthenticatedUser p,long id,ScheduleRequest r){write(p);Map<String,Object>m=accessible(p,id,true);if(!r.scheduledEnd().isAfter(r.scheduledStart()))throw bad("SCHEDULE_INVALID","Thời gian kết thúc phải sau thời gian bắt đầu.");changed(repository.schedule(id,r.scheduledStart(),r.scheduledEnd(),r.estimatedDurationMinutes(),r.tenantPresenceRequired(),r.note(),r.version()));history(id,p,"SCHEDULED",s(m,"status"),"SCHEDULED","Đã cập nhật lịch xử lý");return detail(p,id);}
@@ -107,7 +107,19 @@ public class AdminMaintenanceServiceImpl implements AdminMaintenanceService {
     private void validateCategory(String x){if(!CATEGORIES.contains(x))throw bad("MAINTENANCE_CATEGORY_INVALID","Loại sự cố không hợp lệ.");}
     private void validatePriority(String x){if(!PRIORITIES.contains(x))throw bad("MAINTENANCE_PRIORITY_INVALID","Mức độ ưu tiên không hợp lệ.");}
     private void changed(int count){if(count==0)throw new AuthException(HttpStatus.CONFLICT,"MAINTENANCE_VERSION_CONFLICT","Yêu cầu đã được người khác cập nhật hoặc trạng thái không cho phép. Vui lòng tải lại.");}
-    private void history(long id,AuthenticatedUser p,String action,String before,String after,String description){repository.history(id,action,before,after,description,p.id());}
+    private void history(long id,AuthenticatedUser p,String action,String before,String after,String description){repository.history(id,action,before,after,description,p.id());
+        // Báo cho người thuê đã gửi yêu cầu mỗi khi trạng thái tiến triển (bước nội bộ như vật tư, chi phí thì không báo).
+        String notice=TENANT_NOTICES.get(action);
+        if(notice!=null)repository.notifyTenant(id,"Cập nhật yêu cầu sửa chữa","INSPECTED".equals(action)?description:notice);}
+    private static final Map<String,String> TENANT_NOTICES=Map.of(
+            "TRIAGED","Quản lý đã tiếp nhận và phân loại yêu cầu.",
+            "ASSIGNED","Đã phân công kỹ thuật viên xử lý.",
+            "SCHEDULED","Đã lên lịch xử lý, xem thời gian trong chi tiết yêu cầu.",
+            "STARTED","Kỹ thuật viên bắt đầu xử lý.",
+            "COMPLETED","Đã sửa xong, chờ nghiệm thu. Bạn có thể đánh giá kết quả.",
+            "INSPECTED","",
+            "REOPENED","Yêu cầu được mở lại để xử lý tiếp.",
+            "CANCELLED","Yêu cầu đã bị hủy. Liên hệ quản lý nếu cần hỗ trợ.");
     private AuthException bad(String code,String message){return new AuthException(HttpStatus.BAD_REQUEST,code,message);}
     private static int slaHours(String priority){return switch(priority){case "URGENT"->4;case "HIGH"->12;case "LOW"->72;default->24;};}
     private static BigDecimal nvl(BigDecimal x){return x==null?BigDecimal.ZERO:x;}

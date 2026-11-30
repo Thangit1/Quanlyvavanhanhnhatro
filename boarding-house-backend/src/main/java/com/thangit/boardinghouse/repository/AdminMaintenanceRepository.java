@@ -214,10 +214,34 @@ public class AdminMaintenanceRepository {
                 .param("description", description).param("actor", actor).update();
     }
 
+    /** Thông báo trong app cho người thuê đã gửi yêu cầu (yêu cầu do quản lý tạo không có người thuê thì bỏ qua). */
+    public void notifyTenant(long id, String title, String message) {
+        jdbc.sql("""
+                        INSERT INTO notifications(user_id,title,content,type,category,property_id,room_id,
+                          reference_type,reference_id,action_type,action_label)
+                        SELECT tenant_id,:title,CONCAT('Yêu cầu ',code,' (',title,'): ',:message),'MAINTENANCE','MAINTENANCE',
+                          property_id,room_id,'MAINTENANCE_REQUEST',id,'VIEW_MAINTENANCE','Xem yêu cầu'
+                        FROM maintenance_requests WHERE id=:id AND tenant_id IS NOT NULL
+                        """)
+                .param("id", id).param("title", title).param("message", message).update();
+    }
+
+    /** Thông báo trong app cho kỹ thuật viên vừa được phân công. */
+    public void notifyTechnician(long id, long technician) {
+        jdbc.sql("""
+                        INSERT INTO notifications(user_id,title,content,type,category,property_id,room_id,reference_type,reference_id)
+                        SELECT :technician,'Công việc sửa chữa mới',
+                          CONCAT('Bạn được phân công yêu cầu ',m.code,' (',m.title,')',COALESCE(CONCAT(' - phòng ',r.code),''),'.'),
+                          'MAINTENANCE','MAINTENANCE',m.property_id,m.room_id,'MAINTENANCE_REQUEST',m.id
+                        FROM maintenance_requests m LEFT JOIN rooms r ON r.id=m.room_id WHERE m.id=:id
+                        """)
+                .param("id", id).param("technician", technician).update();
+    }
+
     public List<Option> properties(long userId, RoleCode role) { return options("SELECT p.id,p.name,NULL parent_id,p.address detail FROM properties p WHERE " + scope(role, "p").replace("m.assigned_to=:userId", "FALSE") + " ORDER BY p.name", userId); }
     public List<Option> buildings(long userId, RoleCode role) { return options("SELECT b.id,b.name,b.property_id parent_id,b.code detail FROM buildings b JOIN properties p ON p.id=b.property_id WHERE " + scope(role, "p").replace("m.assigned_to=:userId", "FALSE") + " ORDER BY b.name", userId); }
     public List<Option> floors(long userId, RoleCode role) { return options("SELECT f.id,f.name,f.building_id parent_id,f.code detail FROM floors f JOIN buildings b ON b.id=f.building_id JOIN properties p ON p.id=b.property_id WHERE " + scope(role, "p").replace("m.assigned_to=:userId", "FALSE") + " ORDER BY f.display_order", userId); }
-    public List<Option> rooms(long userId, RoleCode role) { return options("SELECT r.id,COALESCE(r.name,r.code) name,r.floor_id parent_id,r.code detail FROM rooms r JOIN properties p ON p.id=r.property_id WHERE " + scope(role, "p").replace("m.assigned_to=:userId", "FALSE") + " ORDER BY r.code", userId); }
+    public List<Option> rooms(long userId, RoleCode role) { return options("SELECT r.id,COALESCE(r.name,r.code) name,r.property_id parent_id,r.code detail FROM rooms r JOIN properties p ON p.id=r.property_id WHERE " + scope(role, "p").replace("m.assigned_to=:userId", "FALSE") + " ORDER BY r.code", userId); }
     public List<Option> assets(long userId, RoleCode role) { return options("SELECT a.id,a.name,a.room_id parent_id,a.condition_status detail FROM room_assets a JOIN rooms r ON r.id=a.room_id JOIN properties p ON p.id=r.property_id WHERE " + scope(role, "p").replace("m.assigned_to=:userId", "FALSE") + " ORDER BY a.name", userId); }
     public List<Option> technicians() { return jdbc.sql("SELECT DISTINCT u.id,u.full_name name,NULL parent_id,u.phone detail FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN roles ro ON ro.id=ur.role_id WHERE ro.code='TECHNICIAN' AND u.status='ACTIVE' ORDER BY u.full_name").query(this::option).list(); }
     public boolean isActiveTechnician(long id) { return jdbc.sql("SELECT COUNT(*) FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id WHERE u.id=:id AND u.status='ACTIVE' AND r.code='TECHNICIAN'").param("id",id).query(Long.class).single()>0; }
