@@ -76,3 +76,106 @@ Tóm tắt: khung chat cho người thuê/chủ nhà/quản lý; backend gom d�
 - [x] B1 Backend: AssistantRepository, AssistantService(+Impl), AssistantAi, AssistantController `/api/assistant`, cờ `assistantEnabled` → Tiêu chí: compile + unit test phạm vi/prompt — ✅ 17 test mới, toàn bộ 1077 test xanh; thêm AssistantRules (chế độ quy tắc + lùi khi AI lỗi)
 - [x] B2 Frontend: assistant.service.ts → use-assistant.ts → AssistantChat dùng chung; gắn vào trang người thuê (thay nút giữ chỗ) + chủ nhà/quản lý; checkbox trong Trung tâm tích hợp → Tiêu chí: lint + build — ✅ lint 0 lỗi, tsc, build OK; ảnh chụp khung chat người thuê + chủ nhà
 - [x] B3 Kiểm thử thật 3 vai trò + smoke-ai-roles + tài liệu → Tiêu chí: trả lời đúng số liệu seed, người thuê không thấy phòng khác — ✅ smoke-assistant.mjs: 10/10 câu đạt ở cả chế độ quy tắc và AI (OpenRouter khi Gemini hết lượt), kế toán/kỹ thuật viên 403
+
+## Chạy local (2026-11-30)
+- [x] Kiểm tra môi trường → README, MySQL → MySQL80 chạy cổng 3306; Java 21 và node_modules sẵn có.
+- [ ] Khởi động backend và frontend → tiến trình local → cổng 8080 và 3000 hoạt động.
+- [ ] Kiểm tra HTTP và ghi bộ nhớ → dang-lam.md → health và login trả 200.
+
+- [x] Khởi động backend và frontend: Spring Boot PID 8128, Next.js cổng 3000.
+- [x] Kiểm tra HTTP: /api/v1/health, /login và /api/backend/v1/health đều 200. Kho khóa tích hợp tạm tắt bằng tham số tiến trình vì INTEGRATION_MASTER_KEY trong .env sai Base64; không sửa .env.
+
+## Đặt lại mật khẩu local 2026-11-30 (người dùng đồng ý)
+- [x] Kiểm tra tài khoản và luồng reset → User, PasswordRecoveryService → xác định id=3 OWNER, BCrypt, thu hồi phiên khi đổi mật khẩu.
+- [ ] Đặt mật khẩu tạm đúng tài khoản → database local → cập nhật một tài khoản, bỏ khóa và thu hồi phiên cũ.
+- [ ] Kiểm chứng đăng nhập qua proxy → API frontend → HTTP 200 đúng OWNER; ghi bộ nhớ không lưu mật khẩu.
+
+- [x] Đặt mật khẩu tạm cho duy nhất user id=3: BCrypt, yêu cầu đổi khi đăng nhập, hạn 24 giờ; thu hồi refresh/reset token cũ và xóa khóa tạm.
+- [x] Login thật qua http://localhost:3000/api/backend/auth/login trả HTTP 200, response xác nhận OWNER. Không lưu mật khẩu vào tài liệu.
+
+## Cấu hình demo localhost 2026-11-30
+- [x] Đối chiếu .env.example và hiện trạng → .env, .env.local, DB → phát hiện cookie HTTPS/link Vercel và master key sai định dạng; người dùng chọn localhost.
+- [ ] Sao lưu và cấu hình local → .env, boarding-house-frontend/.env.local → DB giữ nguyên, khóa hợp lệ, cookie Lax HTTP và proxy localhost.
+- [ ] Chuẩn bị lệnh chạy lại → scripts/start-local-demo.ps1 → khởi động local profile, log riêng, không in secret.
+- [ ] Build và kiểm chứng → backend/frontend và docs/bo-nho → health, login/refresh, kho secret hoạt động; ghi rõ phần SMTP/AI chưa nghiệm thu.
+- [x] Sao lưu/cấu hình local: .env và .env.local; khóa hợp lệ, cookie Lax HTTP, link/CORS/proxy localhost; giữ DB/SMTP và mật khẩu người dùng.
+- [x] Lệnh chạy scripts/start-local-demo.ps1: đã khởi động thành công và chạy lại không tạo trùng tiến trình; dùng ExecutionPolicy Bypass.
+- [x] Kiểm chứng: 11 test auth/cấu hình backend pass, package thành công; frontend lint 0 lỗi/2 warning cũ và build webpack pass; login/owner-dashboard/tenant-home/health HTTP 200, refresh thiếu cookie 401, Origin lạ 403. Đã ghi hạn chế SMTP/AI/Web Push và việc chưa kiểm lại mật khẩu mới của người dùng vào dang-lam.md.
+
+## Cấu hình tích hợp chủ nhà localhost 2026-11-30
+- [x] Xác định cấu hình theo owner id=3, Gemini được người dùng chọn, API key còn thiếu; SMTP có sẵn.
+- [ ] Cấu hình bằng service ứng dụng → scripts/setup-local-integrations.java → lưu Email/Payment/Gemini và tạo lại Web Push đúng owner, secret mã hóa, giữ mật khẩu đăng nhập.
+- [ ] Kiểm tra CHECK và cập nhật trạng thái → integration_configs/operations → SMTP có kết quả thực, thanh toán MANUAL/TEST, VAPID hợp lệ; nêu rõ Gemini thiếu key và Zalo thiếu credential.
+
+- [x] Đã lưu Email/Payment/OpenRouter và tạo lại VAPID bằng service đúng owner id=3; không gửi email/push, không tạo giao dịch.
+- [x] CHECK thực tế: SMTP_CONNECTION_AUTHENTICATED; MANUAL_RECONCILIATION_REQUIRED; VAPID_VALID_NO_DELIVERY_EVIDENCE. SELECT DB xác nhận các trạng thái lưu và thời gian kiểm tra.
+- [ ] AI thật: chờ người dùng nhập OpenRouter API key vào .env; CHECK hiện CREDENTIAL_OR_CONFIGURATION_MISSING đúng với dữ liệu. Zalo/bank/merchant chưa có thông tin, không tạo thông tin giả.
+
+## Kiểm tra AI OpenRouter 2026-11-30
+- [x] Đối chiếu credential và chuyển key hợp lệ từ ô dự phòng sang API_KEY chính bằng service; GET /api/v1/key trả 200 trước khi cập nhật.
+- [x] CHECK lưu CONNECTED / AI_MODEL_VERIFIED; sinh thử phát hiện HTTP 403 Key limit exceeded, hạn mức key bằng $0.00.
+- [ ] Chờ người dùng sửa hạn mức/credit trên OpenRouter rồi kiểm tra lại sinh nội dung thật; chưa đánh dấu AI hoạt động đầy đủ.
+
+## Google miễn phí theo yêu cầu 2026-11-30
+- [x] Xác minh API danh sách model: Google Gemma 4 31B và 26B A4B :free có giá input/output bằng 0.
+- [x] Lưu model chính/dự phòng đều free bằng service, đồng bộ .env và utility; CHECK thành công.
+- [ ] Sinh nội dung thực tế chưa đạt do upstream_provider_shared_pool HTTP 429; không đánh dấu AI dùng được ổn định. Giữ trả lời dữ liệu dự phòng khi provider lỗi.
+
+## Khắc phục trợ lý AI không trả lời 2026-11-30
+- [x] Kiểm tra nhật ký và cấu hình: 9 lượt assistant trong ngày, lỗi quota provider; người dùng cho phép model miễn phí hãng khác làm dự phòng.
+- [ ] Thử model miễn phí bằng prompt tương đương ứng dụng → utility/service → có nội dung thực, không chỉ CHECK key.
+- [ ] Lưu chuỗi dự phòng chỉ miễn phí → integration_configs và .env → Google chính, dự phòng hoạt động và không route model trả phí.
+- [ ] Kiểm chứng luồng AssistantAi với dữ liệu tổng hợp thật và ghi kết quả → dang-lam.md → AI_ASSISTANT_ANSWERED, không dùng RULE_BASED_FALLBACK.
+
+- [x] Thử model tương đương app: NVIDIA Lightning và Super VL miễn phí trả HTTP 200 và nội dung đúng tiếng Việt.
+- [x] Lưu/dồng bộ chuỗi model Google chính và 3 model dự phòng; mọi model có giá input/output=0, giữ secret và hạn mức tài khoản.
+- [x] AssistantAi fixture thật gọi provider: AI_ASSISTANT_ANSWERED đúng 2 phòng trống giả lập, dùng NVIDIA Lightning.
+- [x] Sau phép rõ ràng của người dùng, AssistantAi với aggregate thực tế owner id=3: AI_ASSISTANT_ANSWERED, đúng 3 phòng trống qua Google :free. Ghi bộ nhớ, proxy health 200; không dùng fallback theo quy tắc trong phép thử thành công.
+
+## Kiểm thử theo yêu cầu báo kết quả 2026-11-30
+- [x] Backend: 24/24 test trợ lý/controller/phân quyền/fallback đạt, không chạy suite MySQL trên DB ứng dụng.
+- [x] AI thật: chạy 8 ca, kết quả 7 đạt/1 lỗi nội dung; giữ nguyên toàn bộ câu trả lời và thời gian trong scripts/.demo-local/assistant-report.json và assistant-report.txt.
+- [x] Báo phạm vi: 1 aggregate phòng trống thật được phép, 7 fixture giả lập; chưa browser E2E. Ghi nhận lỗi sửa chữa (có 2 nhưng AI nói thiếu dữ liệu), chưa sửa lỗi nội dung này.
+
+## Tạo 5 hóa đơn demo theo yêu cầu 2026-11-30
+- [x] Kiểm tra hợp đồng hiện tại: đều PENDING_CONFIRMATION, không đủ để tạo 5 hóa đơn thu tiền; dùng dữ liệu demo tách riêng trong phạm vi owner id=3.
+- [ ] Tạo fixture demo có nhãn rõ và 5 hóa đơn tháng hiện tại qua AdminInvoiceService, trong một transaction; không ghi nhận thu tiền.
+- [ ] Kiểm chứng 5 hóa đơn ISSUED, dư nợ đúng, quyền thu tiền mở; thử người thuê xem hóa đơn/cổng giả lập rồi ghi bộ nhớ.
+
+- [x] Tạo 5 hóa đơn ISSUED qua service trong 1 transaction, có nhãn DEMO và fixture riêng, không thu tiền.
+- [x] Kiểm chứng canRecordPayment=true, paid=0, dư nợ 100k/200k/300k/400k/500k; tổng 1,5 triệu.
+- [x] API thật 5 tài khoản TENANT đăng nhập 200, thấy đúng hóa đơn của mình và gateway SIMULATED; đã ghi bộ nhớ và lưu manifest không có secret.
+
+## Bật chuyển khoản/VietQR OCB 2026-11-30
+- [x] Người dùng cung cấp ngân hàng/tài khoản/tên chủ tài khoản; tra BIN OCB 970448 từ tài liệu VietQR.
+- [ ] Lưu cấu hình qua IntegrationCenter đúng owner id=3, đồng bộ nhóm payments và bật QR.
+- [ ] Kiểm tra API người thuê thấy BANK_TRANSFER và lấy được thông tin QR; không thu/chuyển tiền.
+
+- [x] Lưu OCB/BIN 970448/tài khoản/tên được cung cấp qua service đúng owner3; bankTransferEnabled và qrEnabled bật, nhóm payments đồng bộ.
+- [x] Kiểm API thật 5 hóa đơn: hiện BANK_TRANSFER, QR bật, thông tin người nhận khớp; kiểm service tạo QR instruction đúng số tiền và SH5, rollback session kiểm tra; không chuyển tiền/ghi thu hay gửi thông tin tài khoản tới dịch vụ ảnh bên ngoài.
+
+## Đăng ký/cấu hình VNPay sandbox theo yêu cầu 2026-11-30
+- [x] Kiểm tra form devreg thực tế HTTP 200: cần tên thương hiệu, website, email, IPN URL. Chưa có TMN/hash của owner3.
+- [ ] Chuẩn bị callback IPN công khai và Return URL localhost, giữ cấu hình OCB hiện tại.
+- [ ] Hoàn tất đăng ký merchant sandbox, lưu TMN/hash đúng chỗ; không in secret.
+- [ ] Khởi động lại backend, kiểm VNPay hiện trên hóa đơn và trả kết quả sandbox; TEST không ghi thu tiền thật theo code hiện hành.
+
+- [x] Chuẩn bị Return URL và tunnel IPN-only, thử public IPN HTTP 200/không chữ ký bị từ chối; API khác bị chặn 404.
+- [x] Đăng ký form VNPay: người dùng tự CAPTCHA, trang hiển thị đăng ký thành công và yêu cầu kích hoạt email. Chưa có TMN/hash.
+- [ ] Chờ người dùng kích hoạt email và điền credential trong .env; sau đó restart backend, kiểm VNPay/card test/IPN. Không đánh dấu thanh toán thành công khi chưa thử.
+
+- [x] Theo yêu cầu đổi email đăng ký VNPay: đã điền lại form bằng email mới qua LOCAL_VNPAY_REGISTRATION_EMAIL, giữ SMTP hệ thống.
+- [ ] Người dùng xác nhận CAPTCHA/Đăng ký tài khoản email mới, kích hoạt email rồi cung cấp TMN/hash vào đúng nguồn.
+
+- [x] Trang VNPay xác nhận đăng ký thành công với lần đăng ký email mới; đã kiểm tra trạng thái trực tiếp trong trình duyệt.
+- [ ] Kích hoạt email mới và nhận/lưu merchant credential để tiếp tục kiểm thử VNPay.
+- [x] Đã có TMN DULXPJMM và owner3 hash trong .env; lưu cấu hình app và khởi động lại backend, health OK.
+- [x] Hóa đơn2 hiện VNPay/TEST qua API, checkout mở trang phương thức/thẻ NCB TEST với đúng 200.000đ.
+- [x] Giao dịch sandbox #3 nhận IPN thành công TEST_SUCCEEDED/VNPAY_00, payment_id NULL; hóa đơn2 paid0/debt200k, không ghi thu tiền thật. Ghi rõ giới hạn kiểm tra trình duyệt riêng trong dang-lam.md.
+
+## Agent tester kiểm thử tổng thể dự án 2026-11-30
+- [x] Người dùng yêu cầu tạo 1 agent tester; đã tạo /root/project_tester, chỉ kiểm thử và báo cáo, không sửa mã/dữ liệu hay gửi email/push/thu tiền.
+- [ ] Kiểm thử backend và frontend phù hợp, tách test DB khỏi ứng dụng 3306; ghi rõ pass/fail/skip và không build đè .next đang phục vụ user.
+- [ ] Smoke API/role/browser demo theo điều kiện thực tế, không thanh toán/gửi ngoài hệ thống; lưu bằng chứng không secret.
+- [ ] Root đối chiếu kết quả và tổng hợp báo cáo, cập nhật dang-lam.md; nêu rõ các phần chưa nghiệm thu.
+
