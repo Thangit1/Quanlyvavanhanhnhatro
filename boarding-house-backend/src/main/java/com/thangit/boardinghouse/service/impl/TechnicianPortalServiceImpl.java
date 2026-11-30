@@ -71,7 +71,17 @@ public class TechnicianPortalServiceImpl implements TechnicianPortalService {
     private Map<String,Object> assigned(AuthenticatedUser p,long id,boolean lock){var task=repository.taskData(p.id(),id,lock).orElseThrow(()->notFound("TECHNICIAN_TASK_NOT_FOUND","Không tìm thấy công việc hoặc công việc không được giao cho bạn."));if(lock)repository.requireWorkPermission(p.id(),((Number)task.get("property_id")).longValue(),false);return task;}
     private void tech(AuthenticatedUser p){if(p==null||p.activeRole()!=RoleCode.TECHNICIAN)throw new AuthException(HttpStatus.FORBIDDEN,"TECHNICIAN_ACCESS_DENIED","Chỉ tài khoản kỹ thuật viên được truy cập cổng này.");}
     private void changed(int n){if(n==0)throw conflict("TASK_VERSION_CONFLICT","Công việc đã thay đổi hoặc trạng thái không cho phép. Vui lòng tải lại.");}
-    private void audit(long id,AuthenticatedUser p,String action,String before,String after,String text){repository.history(id,p.id(),action,before,after,text);}
+    private void audit(long id,AuthenticatedUser p,String action,String before,String after,String text){repository.history(id,p.id(),action,before,after,text);
+        // Người thuê đã gửi yêu cầu được báo các mốc tiến độ do kỹ thuật viên cập nhật.
+        String notice=TENANT_NOTICES.get(action);if(notice!=null)repository.notifyTenant(id,"Cập nhật yêu cầu sửa chữa",notice);}
+    private static final java.util.Map<String,String> TENANT_NOTICES=java.util.Map.of(
+            "ACCEPTED","Kỹ thuật viên đã nhận việc.",
+            "TRAVEL_STARTED","Kỹ thuật viên đang trên đường đến.",
+            "CHECKED_IN","Kỹ thuật viên đã đến nơi.",
+            "STARTED","Kỹ thuật viên bắt đầu xử lý.",
+            "PAUSED","Công việc tạm dừng, sẽ tiếp tục sau.",
+            "RESUMED","Kỹ thuật viên tiếp tục xử lý.",
+            "COMPLETED","Đã sửa xong, chờ nghiệm thu. Bạn có thể đánh giá kết quả.");
     private static String detect(byte[] b){if(b.length>=3&&(b[0]&255)==0xff&&(b[1]&255)==0xd8&&(b[2]&255)==0xff)return "image/jpeg";if(b.length>=8&&(b[0]&255)==0x89&&b[1]==0x50&&b[2]==0x4e&&b[3]==0x47)return "image/png";if(b.length>=12&&new String(b,0,4).equals("RIFF")&&new String(b,8,4).equals("WEBP"))return "image/webp";return null;}
     private static String safeName(String x){String n=x==null?"attachment":x.replaceAll("[\\r\\n\\\\/]","_");return n.length()>180?n.substring(n.length()-180):n;}
     private static String s(Map<String,Object> m,String k){Object x=m.get(k);return x==null?null:x.toString();}

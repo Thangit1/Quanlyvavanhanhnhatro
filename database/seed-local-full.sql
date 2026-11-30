@@ -146,6 +146,14 @@ WHERE @accountant_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM accountant_profil
 INSERT IGNORE INTO accountant_property_assignments (accountant_id, property_id, granted_by)
 SELECT @accountant_id, @prop_cg_id, @owner_id FROM DUAL WHERE @accountant_id IS NOT NULL;
 
+-- 8a''. Hồ sơ kỹ thuật viên + giao cả 2 nhà trọ: quản lý chỉ phân công được kỹ thuật viên đã được giao nhà trọ đó.
+INSERT INTO technician_profiles (user_id, employee_code, expertise)
+SELECT @technician_id, 'KTV-DEMO-01', 'Điện, nước, điều hòa' FROM DUAL
+WHERE @technician_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM technician_profiles WHERE user_id = @technician_id);
+INSERT IGNORE INTO technician_property_assignments (technician_id, property_id, granted_by)
+SELECT @technician_id, p.id, @owner_id FROM properties p
+WHERE @technician_id IS NOT NULL AND p.id IN (@prop_cg_id, @prop_tx_id);
+
 -- 8b. Dữ liệu điện nước để demo AI giải thích bất thường (màn Điện nước cần: nhận phòng, công tơ, mốc bàn giao).
 --     Tháng trước: điện 95 kWh, nước 4 m3 (đã chốt). Tháng này: điện 405 kWh (> 3 lần) và nước 0 m3 → 2 cảnh báo.
 SET @prev_period = DATE_FORMAT(CURDATE() - INTERVAL 1 MONTH, '%Y-%m-01');

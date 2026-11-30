@@ -7,7 +7,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { ArrowLeft, ShieldAlert, Wrench } from "lucide-react";
 import { AdminShell } from "@/components/admin/admin-shell";
-import { useAdminRoom } from "@/hooks/use-admin-properties";
 import {
   useMaintenanceData,
   useMaintenanceMutations,
@@ -29,7 +28,6 @@ const empty: MaintenancePayload = {
 export function MaintenanceFormPage() {
   const router = useRouter();
   const params = useSearchParams();
-  const linkedRoom = useAdminRoom(Number(params.get("roomId")) || 0);
   const [form, setForm] = useState({
     ...empty,
     propertyId: Number(params.get("propertyId")) || 0,
@@ -39,20 +37,11 @@ export function MaintenanceFormPage() {
   const [error, setError] = useState("");
   const { options } = useMaintenanceData({ page: 0, size: 10 });
   const mutations = useMaintenanceMutations();
+  // parentId của phòng là nhà trọ chứa phòng (phòng có thể chưa gắn tòa/tầng nên không lọc qua tầng).
   const rooms =
-    options.data?.rooms.filter((x) => {
-      if (!form.propertyId) return true;
-      if (
-        x.id === linkedRoom.data?.room.id &&
-        linkedRoom.data.room.propertyId === form.propertyId
-      )
-        return true;
-      const floor = options.data?.floors.find((f) => f.id === x.parentId);
-      const building = options.data?.buildings.find(
-        (b) => b.id === floor?.parentId,
-      );
-      return building?.parentId === form.propertyId;
-    }) ?? [];
+    options.data?.rooms.filter(
+      (x) => !form.propertyId || x.parentId === form.propertyId,
+    ) ?? [];
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
