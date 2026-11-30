@@ -1,9 +1,13 @@
 # Giấy nhớ việc đang làm (`docs/bo-nho/dang-lam.md`)
 
 - **Nhánh hiện tại:** `feature/integration-smoke-tools` (commit mới nhất xem `git log`) — **chưa push được**: tài khoản GitHub `DNTt30` không có quyền ghi vào `Thangit1/Quanlyvavanhanhnhatro` (403). Cần chủ repo thêm collaborator, hoặc fork rồi tạo PR từ fork.
-- **Cập nhật lần cuối:** `2026-11-28`
+- **Cập nhật lần cuối:** `2026-11-30`
 
 ## 1. Việc vừa hoàn thành
+
+- **2026-11-30 (đợt 25):** giữ lịch sử trợ lý khi chuyển trang (`assistant-store.ts`, bộ nhớ của tab theo người dùng:vai trò:nhà trọ, đổi tài khoản thì xóa); chế độ quy tắc dùng chung công cụ tra cứu (`AssistantTools.ruleAnswer`) nên hết lượt AI vẫn trả lời được kỳ cũ/lịch sử. Hạn mức AI tháng trên DB local đã nâng 100 → 1000. Kiểm chứng: test e2e 88 trang 5 vai trò không lỗi; chạy thật cả chế độ quy tắc và AI.
+- **2026-11-30 (đợt 24): Trợ lý AI dùng function calling** — `AssistantTools` + `AssistantToolRepository`: người thuê `tra_hoa_don`, `lich_su_dien_nuoc`, `lich_su_thanh_toan` (khóa theo hợp đồng của chính họ); chủ nhà/quản lý `danh_sach_phong`, `hoa_don_theo_ky`, `cong_no`, `doanh_thu_theo_thang` (quản lý cần FINANCE_READ), `yeu_cau_sua_chua` (che số dài trong tiêu đề). `AiOperations.callWithTools`: Gemini `functionDeclarations` (gửi lại thoughtSignature), OpenRouter `tools` (model không hỗ trợ → trả lời không dùng công cụ), tối đa 3 vòng, kết quả bọc `<<< >>>`. Hết hạn mức AI ngày/tháng → lùi về quy tắc. Kiểm chứng: 1091 test backend; chạy thật Gemini, log `Assistant tool lich_su_thanh_toan role=TENANT`.
+- **2026-11-30 (đợt 23): Người thuê chưa có phòng** vẫn mở trợ lý ở chế độ `GUIDE` (hướng dẫn cách dùng, không đọc dữ liệu, không gọi AI). Đã gửi file vá cho bên nhận (nhánh `fix/assistant-help-no-room` từ `origin/develop` sau PR #9).
 
 - **Đợt 22: `scripts/demo-tunnel.ps1`** — chạy demo cho người ngoài test: mở cửa sổ riêng cho cloudflared (tự đọc link), MySQL, backend (FRONTEND_URL theo link, -Xmx512m), frontend (AUTH_PROXY_ALLOWED_ORIGINS). Chạy trong cửa sổ của người dùng nên Claude Code không tự tắt khi thiếu RAM. Tham số: -Url (đã có tunnel), -NoTunnel, -Build. File lưu UTF-8 có BOM (PowerShell 5.1). Link quick tunnel hết hạn khi máy tắt/ngủ → chạy lại script để lấy link mới.
 

@@ -8,6 +8,14 @@ import {
 } from "@/hooks/use-assistant";
 import { apiErrorMessage } from "@/lib/api-error";
 import type { AssistantTurn } from "@/services/assistant.service";
+import { useAuth } from "@/providers/auth-provider";
+import {
+  bindAssistantUser,
+  setAssistantOpen,
+  updateThread,
+  useAssistantOpen,
+  useAssistantThread,
+} from "@/components/assistant/assistant-store";
 
 const REASONS: Record<string, string> = {
   AI_FEATURE_DISABLED:
@@ -30,8 +38,6 @@ const ERRORS: Record<string, string> = {
   AI_EXPLICIT_NON_PERSONAL_INPUT_REQUIRED:
     "Vui lòng không nhập số điện thoại, email hay số giấy tờ vào câu hỏi.",
 };
-
-type Turn = AssistantTurn & { note?: string };
 
 /** Hiển thị **đậm** trong câu trả lời AI dưới dạng chữ đậm; còn lại là văn bản thuần (không render HTML). */
 function Bold({ text }: { text: string }) {
@@ -60,53 +66,73 @@ export function AssistantChat({
   settingsHref?: string;
   className?: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const { user } = useAuth();
+  const userKey = user ? `${user.id}:${user.activeRole}` : null;
+  // Hội thoại theo người dùng + vai trò + nhà trọ, giữ qua các lần chuyển trang (xem assistant-store).
+  const threadKey = `${userKey}:${propertyId ?? "all"}`;
+  const open = useAssistantOpen();
+  const setOpen = (next: boolean | ((v: boolean) => boolean)) =>
+    setAssistantOpen(typeof next === "function" ? next(open) : next);
+  const { turns, pending, failure } = useAssistantThread(threadKey);
   const [input, setInput] = useState("");
-  const [turns, setTurns] = useState<Turn[]>([]);
-  const [failure, setFailure] = useState("");
+  useEffect(() => bindAssistantUser(userKey), [userKey]);
   const availability = useAssistantAvailability(propertyId, open);
   const chat = useAssistantChat();
   const end = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
-  }, [turns, chat.isPending]);
+  }, [turns, pending]);
 
-  const ask = (text: string) => {
+  const ask = async (text: string) => {
     const message = text.trim();
-    if (!message || chat.isPending) return;
+    if (!message || pending) return;
     const history: AssistantTurn[] = turns
       .slice(-6)
       .map(({ role, text }) => ({ role, text }));
-    setTurns((prev) => [...prev, { role: "user", text: message }]);
+    updateThread(threadKey, (t) => ({
+      turns: [...t.turns, { role: "user", text: message }],
+      pending: true,
+      failure: "",
+    }));
     setInput("");
-    setFailure("");
-    chat.mutate(
-      { message, history, propertyId },
-      {
-        onSuccess: (answer) => {
-          if (answer.status === "ANSWERED" && answer.answer)
-            setTurns((prev) => [
-              ...prev,
-              {
-                role: "assistant",
-                text: answer.answer!,
-                note: answer.resultCode.startsWith("RULE_BASED_FALLBACK")
+    // mutateAsync: câu trả lời vẫn được ghi vào lịch sử dù người dùng đã chuyển sang trang khác.
+    try {
+      const answer = await chat.mutateAsync({ message, history, propertyId });
+      if (answer.status === "ANSWERED" && answer.answer)
+        updateThread(threadKey, (t) => ({
+          ...t,
+          pending: false,
+          turns: [
+            ...t.turns,
+            {
+              role: "assistant",
+              text: answer.answer!,
+              note: answer.resultCode.includes("LIMIT_REACHED")
+                ? "Đã hết lượt AI, trả lời theo dữ liệu có sẵn."
+                : answer.resultCode.startsWith("RULE_BASED_FALLBACK")
                   ? "AI tạm thời không phản hồi, trả lời theo dữ liệu có sẵn."
-                  : answer.via === "RULE_BASED"
+                  : answer.via === "RULE_BASED" || answer.via === "GUIDE"
                     ? "Trả lời theo quy tắc (không dùng AI)."
                     : undefined,
-              },
-            ]);
-          else
-            setFailure(
-              ERRORS[answer.resultCode] ??
-                `Trợ lý chưa trả lời được (mã ${answer.resultCode}).`,
-            );
-        },
-        onError: (error) => setFailure(errorText(error)),
-      },
-    );
+            },
+          ],
+        }));
+      else
+        updateThread(threadKey, (t) => ({
+          ...t,
+          pending: false,
+          failure:
+            ERRORS[answer.resultCode] ??
+            `Trợ lý chưa trả lời được (mã ${answer.resultCode}).`,
+        }));
+    } catch (error) {
+      updateThread(threadKey, (t) => ({
+        ...t,
+        pending: false,
+        failure: errorText(error),
+      }));
+    }
   };
 
   const data = availability.data;
@@ -136,7 +162,9 @@ export function AssistantChat({
               <p className="text-xs text-muted-foreground">
                 {data?.mode === "AI"
                   ? "AI (Gemini, dự phòng OpenRouter) · chỉ đọc"
-                  : "Trả lời theo quy tắc · chỉ đọc dữ liệu bạn được xem"}
+                  : data?.mode === "GUIDE"
+                    ? "Hướng dẫn sử dụng · bạn chưa có phòng đang thuê"
+                    : "Trả lời theo quy tắc · chỉ đọc dữ liệu bạn được xem"}
               </p>
             </div>
             <button
@@ -182,7 +210,9 @@ export function AssistantChat({
             {ready && turns.length === 0 && (
               <div className="space-y-2">
                 <p className="text-muted-foreground">
-                  Hỏi về giá phòng, hóa đơn, điện nước, hợp đồng, sửa chữa…
+                  {data.mode === "GUIDE"
+                    ? "Tài khoản chưa gắn với phòng đang thuê. Bạn vẫn có thể hỏi cách dùng app: thanh toán, sửa chữa, hợp đồng, mật khẩu…"
+                    : "Hỏi về giá phòng, hóa đơn, điện nước, hợp đồng, sửa chữa…"}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {data.suggestions.map((s) => (
@@ -215,7 +245,7 @@ export function AssistantChat({
                 )}
               </div>
             ))}
-            {chat.isPending && (
+            {pending && (
               <p className="flex items-center gap-2 text-muted-foreground">
                 <Loader2 className="size-4 animate-spin" /> Đang trả lời…
               </p>
@@ -260,7 +290,7 @@ export function AssistantChat({
               <button
                 type="submit"
                 aria-label="Gửi câu hỏi"
-                disabled={!input.trim() || chat.isPending}
+                disabled={!input.trim() || pending}
                 className="grid size-11 place-items-center rounded-xl bg-primary text-white hover:bg-primary-hover disabled:opacity-50"
               >
                 <Send className="size-4" />

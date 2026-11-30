@@ -51,9 +51,70 @@ final class AssistantRules {
 
     private static final Pattern ROOM_CODE = Pattern.compile("phong ([a-z]{0,3}[0-9]{2,4}[a-z]?)");
 
+    // ---------------- Hướng dẫn sử dụng (không cần dữ liệu phòng) ----------------
+
+    static final List<String> GUIDE_SUGGESTIONS = List.of("Làm sao để được gán phòng trên app?",
+            "Cách thanh toán hóa đơn?", "Gửi yêu cầu sửa chữa thế nào?", "Quên mật khẩu thì làm sao?");
+
+    // Không dùng "thế nào" đơn lẻ: "Giá điện nước ở đây thế nào?" là hỏi số liệu, không phải hỏi cách dùng.
+    private static final String HOW = "cach|lam sao|lam the nao|the nao de|o dau|huong dan|can lam gi|phai lam gi";
+
+    /**
+     * Câu hỏi "cách dùng" app: trả lời bằng hướng dẫn cố định, không đọc dữ liệu nào.
+     * Trả null khi câu hỏi không thuộc chủ đề hướng dẫn nào.
+     */
+    static String guide(String question) {
+        String q = normalize(question);
+        if (has(q, "quen mat khau|lay lai mat khau")) return "Quên mật khẩu: ở màn hình Đăng nhập bấm \"Quên mật khẩu\", "
+                + "nhập email tài khoản rồi làm theo liên kết gửi về email. Nếu không nhận được email, liên hệ chủ nhà/quản lý.";
+        if (has(q, "mat khau|doi mat khau|bao mat|dang xuat|phien dang nhap"))
+            return "Đổi mật khẩu: Tài khoản → Đổi mật khẩu. Xem/đăng xuất các thiết bị đang đăng nhập: Tài khoản → Phiên đăng nhập.";
+        if (has(q, "gan phong|chua co phong|thue phong|vao o|nhan phong|tao hop dong|ky hop dong|lien ket"))
+            return "Để app hiện phòng của bạn, chủ nhà/quản lý cần tạo hợp đồng thuê và gắn với email tài khoản này. "
+                    + "Bạn hãy báo chủ nhà email đăng nhập của mình. Khi hợp đồng có hiệu lực, mục Tổng quan, Hóa đơn, "
+                    + "Điện & Nước sẽ có dữ liệu và trợ lý trả lời được về phòng của bạn.";
+        if (has(q, "sua|sua chua|hong|bao tri|su co|ky thuat|ro ri|mat dien|mat nuoc"))
+            return "Gửi yêu cầu sửa chữa: mục Yêu cầu sửa chữa → Tạo yêu cầu, mô tả sự cố, chọn mức độ và đính kèm ảnh nếu có. "
+                    + "Bạn theo dõi trạng thái (đã tiếp nhận, đang xử lý, đã xong) ngay trong mục đó và nhận thông báo khi có cập nhật.\n"
+                    + "Sự cố nguy hiểm (chập cháy, rò gas, ngập nước) hãy gọi ngay chủ nhà; cháy nổ gọi 114, cấp cứu 115.";
+        if (has(q, "thanh toan|tra tien|dong tien|chuyen khoan|vnpay|momo|qr|hoa don"))
+            return "Thanh toán: mục Hóa đơn → chọn hóa đơn → Thanh toán, rồi chọn phương thức chủ nhà đã bật "
+                    + "(chuyển khoản/VietQR, VNPay, MoMo hoặc tiền mặt). Hóa đơn chỉ chuyển sang \"Đã thanh toán\" khi cổng thanh toán "
+                    + "hoặc chủ nhà xác nhận đã nhận tiền. Lịch sử giao dịch xem ở mục Thanh toán.";
+        if (has(q, "dien|nuoc|chi so|dong ho|kwh"))
+            return "Xem chỉ số và tiền điện, nước từng kỳ: mục Điện & Nước. Nếu nghi chỉ số hoặc đồng hồ sai, "
+                    + "gửi yêu cầu sửa chữa kèm ảnh đồng hồ để chủ nhà kiểm tra.";
+        if (has(q, "hop dong|gia han|tra phong|chuyen phong|coc|tien coc"))
+            return "Hợp đồng: mục Hợp đồng để xem thời hạn, tiền cọc, điều khoản và gửi yêu cầu gia hạn hoặc trả phòng. "
+                    + "Tiền cọc được hoàn theo điều khoản hợp đồng sau khi bàn giao phòng.";
+        if (has(q, "nguoi o cung|o ghep|tam tru|khai bao"))
+            return "Khai báo người ở cùng: mục Người ở cùng. Chủ nhà duyệt thông tin để phục vụ đăng ký tạm trú.";
+        if (has(q, "thong bao")) return "Thông báo từ chủ nhà và hệ thống nằm ở mục Thông báo (biểu tượng chuông trên cùng). "
+                + "Tùy chọn nhận thông báo chỉnh trong Tài khoản.";
+        if (has(q, "lien he|ho tro|chu nha|quan ly|tro giup"))
+            return "Cần hỗ trợ: Tài khoản → Hỗ trợ. Việc liên quan phòng ở (sửa chữa, hóa đơn) nên gửi qua đúng mục "
+                    + "để chủ nhà theo dõi được.";
+        return null;
+    }
+
+    /** Người thuê chưa có phòng đang thuê: chỉ trả lời hướng dẫn sử dụng, không có dữ liệu cá nhân nào để đọc. */
+    static String tenantWithoutRental(String question) {
+        String answer = guide(question);
+        if (answer != null) return answer;
+        return "Tài khoản của bạn chưa gắn với phòng đang thuê, nên mình chưa xem được hóa đơn, điện nước hay hợp đồng. "
+                + "Bạn hãy báo chủ nhà email đăng nhập để được gán phòng.\n"
+                + "Trong lúc đó mình vẫn hướng dẫn được cách dùng app: thanh toán, gửi yêu cầu sửa chữa, hợp đồng, "
+                + "điện nước, người ở cùng, mật khẩu. Ví dụ: \"Cách thanh toán hóa đơn?\"";
+    }
+
     static String tenant(TenantData data, String question) {
         String q = normalize(question);
         var h = data.home();
+        // Hỏi cách dùng ("làm sao thanh toán", "gửi sửa chữa ở đâu") thì hướng dẫn thay vì đọc số liệu.
+        if (has(q, HOW)) {
+            String howTo = guide(question);
+            if (howTo != null) return howTo;
+        }
         // Người thuê chỉ có dữ liệu phòng mình: hỏi phòng khác thì nói rõ, không trả lời bằng số liệu phòng mình.
         var other = ROOM_CODE.matcher(q);
         if (h.rental() != null && other.find() && !other.group(1).equals(normalize(h.rental().roomCode())))
