@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Mail,
   MessageCircle,
@@ -12,33 +11,26 @@ import {
   Settings2,
   ScrollText,
 } from "lucide-react";
-import { apiClient, type ApiEnvelope } from "@/services/api-client";
 import { apiErrorMessage } from "@/lib/api-error";
 import { useAuth } from "@/providers/auth-provider";
 import { Button } from "@/components/ui/button";
+import {
+  useAiSuggestion,
+  useDisconnectZalo,
+  useGenerateVapid,
+  useIntegrationHistory,
+  useIntegrationOperation,
+  useIntegrations,
+  useSaveIntegration,
+  useZaloOauth,
+  useZaloTemplates,
+} from "@/hooks/use-integrations";
+import type {
+  IntegrationConfiguration as Configuration,
+  IntegrationKind as Kind,
+  IntegrationOperation as Operation,
+} from "@/types/integration";
 
-type Kind = "EMAIL" | "ZALO" | "WEB_PUSH" | "PAYMENT" | "AI";
-type Configuration = {
-  kind: Kind;
-  provider: string;
-  environment: string;
-  enabled: boolean;
-  settings: Record<string, unknown>;
-  status: string;
-  version: number;
-  secretsConfigured: Record<string, boolean>;
-  secretStoreWritable: boolean;
-  lastCheckedAt?: string;
-  resultCode?: string;
-  capabilities?: Record<string, unknown>;
-};
-type Operation = {
-  status: string;
-  resultCode: string;
-  providerReference?: string;
-  capabilities?: Record<string, unknown>;
-};
-type Template = { template_id: string; name: string; status: string };
 const definitions = [
   {
     kind: "EMAIL" as const,
@@ -83,12 +75,41 @@ const labels: Record<string, string> = {
   UNKNOWN: "Chưa xác định kết quả",
   SIMULATED: "Mô phỏng, chưa gửi thật",
 };
+/** Giải thích mã kết quả thường gặp bằng lời thường (mã giữ nguyên để tra log). */
+const hints: Record<string, string> = {
+  INTEGRATION_DISABLED: 'kênh đang tắt, tick "Bật tích hợp" rồi Lưu',
+  CREDENTIAL_OR_CONFIGURATION_MISSING:
+    "thiếu trường cấu hình hoặc mật khẩu/khóa bí mật",
+  TEST_RECIPIENT_NOT_ALLOWED:
+    "người nhận chưa nằm trong danh sách nhận thử của máy chủ",
+  SMTP_AUTH_FAILED: "sai Gmail hoặc App Password",
+  SMTP_CONNECTION_FAILED: "không kết nối được máy chủ SMTP",
+  SECRET_STORE_NOT_CONFIGURED: "máy chủ chưa cấu hình khóa lưu bí mật",
+  INTEGRATION_RATE_LIMIT_REACHED: "thao tác quá nhanh, thử lại sau 1 phút",
+  AI_FEATURE_DISABLED:
+    'AI đang tắt hoặc chưa tick "FAQ / trợ lý nội dung" / "Gợi ý thông báo" trong cấu hình AI',
+  AI_USAGE_DISABLED: '"Giới hạn yêu cầu/tháng" đang là 0, hãy đặt ví dụ 100',
+  AI_MONTHLY_LIMIT_REACHED: "đã hết hạn mức yêu cầu AI của tháng này",
+  AI_API_KEY_MISSING: "chưa nhập API key",
+  AI_AUTH_REJECTED:
+    "nhà cung cấp từ chối API key (sai key hoặc key bị hạn chế)",
+  AI_BILLING_REQUIRED:
+    "project Google không có gói miễn phí — bật thanh toán tại aistudio.google.com/billing hoặc tạo key ở project/tài khoản khác",
+  AI_MODEL_NOT_AVAILABLE:
+    "model không còn mở cho tài khoản mới, hãy đổi sang model khác (ví dụ gemini-3.6-flash)",
+  AI_PROVIDER_UNAVAILABLE:
+    "không nhận được phản hồi trong 15 giây (model thường đang quá tải) — thử lại sau hoặc đổi model, ví dụ gemini-3-flash-preview",
+  AI_PROVIDER_BUSY: "model đang quá tải tạm thời, thử lại sau ít phút",
+  AI_QUOTA_EXCEEDED: "vượt hạn mức gọi API của nhà cung cấp, thử lại sau",
+  AI_EXPLICIT_NON_PERSONAL_INPUT_REQUIRED:
+    "nội dung có số điện thoại/email/CCCD hoặc chưa tick xác nhận",
+};
 const providers: Record<Kind, string[]> = {
   EMAIL: ["SMTP"],
   ZALO: ["ZBS"],
   WEB_PUSH: ["VAPID"],
   PAYMENT: ["MANUAL", "VNPAY", "MOMO"],
-  AI: ["RULE_BASED", "OPENAI", "GEMINI"],
+  AI: ["RULE_BASED", "OPENAI", "GEMINI", "OPENROUTER"],
 };
 const fields: Record<Kind, [string, string, string?][]> = {
   EMAIL: [
@@ -127,12 +148,38 @@ const fields: Record<Kind, [string, string, string?][]> = {
     ["partnerCode", "MoMo Partner Code"],
     ["momoRedirectUrl", "MoMo Redirect URL", "url"],
     ["momoIpnUrl", "MoMo IPN URL", "url"],
+    [
+      "momoRequestType",
+      "MoMo requestType: captureWallet (QR ví) · payWithATM (thẻ ATM) · payWithMethod",
+    ],
   ],
   AI: [
     ["model", "Model"],
+    [
+      "fallbackModels",
+      "Model dự phòng cùng nhà cung cấp (cách nhau dấu phẩy, tối đa 3) — dùng khi model chính hết lượt/quá tải",
+    ],
+    [
+      "openrouterModel",
+      "Model OpenRouter dự phòng cuối (tối đa 3, cách nhau dấu phẩy, vd …:free) — cần OPENROUTER_API_KEY",
+    ],
     ["faqEnabled", "FAQ / trợ lý nội dung", "checkbox"],
     ["messageSuggestionsEnabled", "Gợi ý thông báo", "checkbox"],
-    ["anomalyEnabled", "Bất thường điện nước (quy tắc hiện có)", "checkbox"],
+    [
+      "maintenanceTriageEnabled",
+      "Gợi ý phân loại yêu cầu sửa chữa (người thuê)",
+      "checkbox",
+    ],
+    [
+      "assistantEnabled",
+      "Trợ lý AI hỏi đáp (người thuê, chủ nhà, quản lý — chỉ đọc dữ liệu được phép xem)",
+      "checkbox",
+    ],
+    [
+      "anomalyEnabled",
+      "Bất thường điện nước: AI giải thích cảnh báo (phát hiện vẫn theo quy tắc nhà trọ)",
+      "checkbox",
+    ],
     ["forecastEnabled", "Dự báo (quy tắc hiện có)", "checkbox"],
     ["monthlyLimit", "Giới hạn yêu cầu/tháng", "number"],
   ],
@@ -150,44 +197,31 @@ const events = [
 ];
 const control =
   "min-h-11 w-full rounded-xl border border-input bg-card px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-const base = "/owner/integrations";
-async function get<T>(path: string) {
-  return (await apiClient.get<ApiEnvelope<T>>(base + path)).data.data;
-}
 export function IntegrationCenter({ compact = false }: { compact?: boolean }) {
   const { user } = useAuth();
-  const client = useQueryClient();
   const [selected, setSelected] = useState<Kind>();
   const [history, setHistory] = useState<Kind>();
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const query = useQuery({
-    queryKey: ["integration-center", user?.id],
-    queryFn: () => get<Configuration[]>(""),
-    enabled: user?.activeRole === "OWNER",
-  });
-  const logs = useQuery({
-    queryKey: ["integration-history", user?.id, history],
-    queryFn: () => get<Record<string, unknown>[]>(`/${history}/history`),
-    enabled: !!history,
-  });
-  async function operate(kind: Kind, operation: string, payload: unknown = {}) {
+  const query = useIntegrations(user?.id, user?.activeRole === "OWNER");
+  const logs = useIntegrationHistory(user?.id, history);
+  const operation = useIntegrationOperation();
+  async function operate(kind: Kind, action: string, payload: unknown = {}) {
     setBusy(kind);
     setError("");
     setMessage("");
     try {
-      const { data } = await apiClient.post<ApiEnvelope<Operation>>(
-        `${base}/${kind}/${operation}`,
+      const result: Operation = await operation.mutateAsync({
+        kind,
+        operation: action,
         payload,
-        { timeout: 95000, headers: { "Idempotency-Key": crypto.randomUUID() } },
-      );
+      });
+      const hint = hints[result.resultCode];
       setMessage(
-        `${labels[data.data.status] || data.data.status} · ${data.data.resultCode}`,
+        `${labels[result.status] || result.status} · ${result.resultCode}${hint ? ` — ${hint}` : ""}`,
       );
-      await client.invalidateQueries({ queryKey: ["integration-center"] });
-      await client.invalidateQueries({ queryKey: ["integration-history"] });
-      return data.data;
+      return result;
     } catch (failure) {
       setError(apiErrorMessage(failure));
     } finally {
@@ -343,6 +377,7 @@ export function IntegrationCenter({ compact = false }: { compact?: boolean }) {
           close={() => setSelected(undefined)}
           operate={operate}
           busy={!!busy}
+          feedback={{ message, error }}
         />
       )}
       {history && (
@@ -393,24 +428,20 @@ function AiSuggestions() {
   const [consent, setConsent] = useState(false);
   const [purpose, setPurpose] = useState("FAQ");
   const [result, setResult] = useState("");
-  const [busy, setBusy] = useState(false);
+  const suggestion = useAiSuggestion();
+  const busy = suggestion.isPending;
   async function generate() {
-    setBusy(true);
     setResult("");
     try {
-      const response = await apiClient.post<
-        ApiEnvelope<{ content: string; resultCode?: string; mode: string }>
-      >(
-        `${base}/AI/suggest`,
-        { text, consent, purpose },
-        { timeout: 25000, headers: { "Idempotency-Key": crypto.randomUUID() } },
+      const value = await suggestion.mutateAsync({ text, consent, purpose });
+      const hint = value.resultCode ? hints[value.resultCode] : undefined;
+      setResult(
+        `${value.mode} · ${value.resultCode || ""}${hint ? ` — ${hint}` : ""}\n${value.content}`,
       );
-      const value = response.data.data;
-      setResult(`${value.mode} · ${value.resultCode || ""}\n${value.content}`);
     } catch (error) {
-      setResult(apiErrorMessage(error));
-    } finally {
-      setBusy(false);
+      const message = apiErrorMessage(error);
+      const code = /Mã: ([A-Z0-9_]+)/.exec(message)?.[1];
+      setResult(code && hints[code] ? `${message}\n→ ${hints[code]}` : message);
     }
   }
   return (
@@ -467,6 +498,7 @@ function IntegrationForm({
   close,
   operate,
   busy,
+  feedback,
 }: {
   config: Configuration;
   close: () => void;
@@ -476,8 +508,13 @@ function IntegrationForm({
     payload?: unknown,
   ) => Promise<Operation | undefined>;
   busy: boolean;
+  /** Kết quả CHECK/TEST_SEND; hiển thị ngay trong form vì thông báo đầu trang nằm ngoài màn hình. */
+  feedback: { message: string; error: string };
 }) {
-  const client = useQueryClient();
+  const saveIntegration = useSaveIntegration();
+  const zaloOauth = useZaloOauth();
+  const disconnectZalo = useDisconnectZalo();
+  const generateVapid = useGenerateVapid();
   const [provider, setProvider] = useState(config.provider);
   const [environment, setEnvironment] = useState(config.environment);
   const [enabled, setEnabled] = useState(config.enabled);
@@ -497,31 +534,29 @@ function IntegrationForm({
   const [businessParameters, setBusinessParameters] = useState(
     JSON.stringify(config.settings.templateParameters || {}, null, 2),
   );
-  const templates = useQuery({
-    queryKey: ["integration-templates"],
-    queryFn: () => get<Template[]>("/ZALO/templates"),
-    enabled: config.kind === "ZALO",
-  });
+  const templates = useZaloTemplates(config.kind === "ZALO");
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setSaving(true);
     setError("");
     try {
-      await apiClient.put(`${base}/${config.kind}`, {
-        provider,
-        environment,
-        enabled,
-        settings: {
-          ...values,
-          ...(config.kind === "ZALO"
-            ? { templateParameters: JSON.parse(businessParameters) }
-            : {}),
+      await saveIntegration.mutateAsync({
+        kind: config.kind,
+        payload: {
+          provider,
+          environment,
+          enabled,
+          settings: {
+            ...values,
+            ...(config.kind === "ZALO"
+              ? { templateParameters: JSON.parse(businessParameters) }
+              : {}),
+          },
+          secrets,
+          version: config.version,
         },
-        secrets,
-        version: config.version,
       });
       setSecrets({});
-      await client.invalidateQueries({ queryKey: ["integration-center"] });
     } catch (failure) {
       setError(apiErrorMessage(failure));
     } finally {
@@ -640,9 +675,22 @@ function IntegrationForm({
                       : "Nhập khi kho mã hóa sẵn sàng"
                   }
                   onChange={(event) =>
-                    setSecrets({ ...secrets, [name]: event.target.value })
+                    setSecrets({
+                      ...secrets,
+                      // Gmail hiển thị App Password dạng "abcd efgh ijkl mnop"; mật khẩu SMTP thật không có dấu cách.
+                      [name]:
+                        config.kind === "EMAIL" && name === "PASSWORD"
+                          ? event.target.value.replace(/\s+/g, "")
+                          : event.target.value,
+                    })
                   }
                 />
+                {config.kind === "EMAIL" && name === "PASSWORD" && (
+                  <span className="block font-normal text-muted-foreground">
+                    Gmail: dán App Password 16 ký tự (dấu cách tự bỏ), không
+                    dùng mật khẩu đăng nhập Gmail.
+                  </span>
+                )}
               </label>
             ))}
             {config.kind === "PAYMENT" && (
@@ -756,10 +804,8 @@ function IntegrationForm({
             variant="outline"
             onClick={async () => {
               try {
-                const { data } = await apiClient.post<
-                  ApiEnvelope<{ url: string }>
-                >(base + "/ZALO/oauth");
-                setOauthUrl(data.data.url);
+                const { url } = await zaloOauth.mutateAsync();
+                setOauthUrl(url);
               } catch (failure) {
                 setError(apiErrorMessage(failure));
               }
@@ -787,10 +833,7 @@ function IntegrationForm({
               )
                 return;
               try {
-                await apiClient.delete(base + "/ZALO/connection");
-                await client.invalidateQueries({
-                  queryKey: ["integration-center"],
-                });
+                await disconnectZalo.mutateAsync();
               } catch (failure) {
                 setError(apiErrorMessage(failure));
               }
@@ -818,10 +861,7 @@ function IntegrationForm({
               )
                 return;
               try {
-                await apiClient.post(base + "/WEB_PUSH/keys");
-                await client.invalidateQueries({
-                  queryKey: ["integration-center"],
-                });
+                await generateVapid.mutateAsync();
               } catch (failure) {
                 setError(apiErrorMessage(failure));
               }
@@ -902,7 +942,26 @@ function IntegrationForm({
           >
             Gửi thử
           </Button>
+          {!config.enabled && (
+            <p className="text-sm text-danger">
+              Kênh đang tắt: tick &quot;Bật tích hợp&quot; ở trên rồi bấm Lưu
+              trước khi gửi thử.
+            </p>
+          )}
         </div>
+      )}
+      {(feedback.message || feedback.error) && (
+        <p
+          role={feedback.error ? "alert" : "status"}
+          aria-live="polite"
+          className={`mt-5 rounded-xl border p-4 text-sm ${
+            feedback.error
+              ? "border-danger-border bg-danger-muted text-danger"
+              : "border-border bg-muted text-foreground"
+          }`}
+        >
+          Kết quả gần nhất: {feedback.error || feedback.message}
+        </p>
       )}
     </div>
   );

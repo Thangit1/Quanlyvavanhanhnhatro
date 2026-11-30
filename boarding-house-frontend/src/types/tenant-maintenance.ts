@@ -172,3 +172,21 @@ export type CreateMaintenance = {
   note?: string;
 };
 export type ActionResult = { id: number; status: string; version: number };
+export type MaintenanceAiAvailability = { available: boolean; reason: string };
+export type MaintenanceAiSuggestionRequest = {
+  roomId: number;
+  title: string;
+  description: string;
+  consent: boolean;
+};
+/** Gợi ý của AI — chỉ tham khảo; người thuê tự bấm "Áp dụng". */
+export type MaintenanceAiSuggestion = {
+  status: "SUGGESTED" | "ERROR";
+  resultCode: string;
+  mode: string;
+  category: string | null;
+  priority: string | null;
+  safetyRisk: boolean;
+  reason: string | null;
+  requiresHumanReview: boolean;
+};

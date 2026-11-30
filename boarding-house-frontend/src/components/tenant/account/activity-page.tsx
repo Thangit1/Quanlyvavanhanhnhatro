@@ -37,7 +37,9 @@ export function ActivityPage() {
                   </h2>
                   <StatusPill tone="green">Thành công</StatusPill>
                 </div>
-                <p className="mt-1 text-sm text-secondary-foreground">{x.description}</p>
+                <p className="mt-1 text-sm text-secondary-foreground">
+                  {x.description}
+                </p>
                 <time
                   dateTime={x.createdAt}
                   className="mt-1 block text-xs text-muted-foreground"

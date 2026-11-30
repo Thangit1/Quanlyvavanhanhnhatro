@@ -864,7 +864,9 @@ function Body({
                 </div>
               ))
             ) : (
-              <p className="text-sm text-muted-foreground">Chưa có báo cáo đã xuất.</p>
+              <p className="text-sm text-muted-foreground">
+                Chưa có báo cáo đã xuất.
+              </p>
             )}
           </section>
         )

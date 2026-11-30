@@ -45,7 +45,7 @@ export function DetailPanel({
 }
 function Description({ items }: { items: Array<[string, React.ReactNode]> }) {
   return (
-    <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+    <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
       {items.map(([label, value]) => (
         <div key={label} className="border-b border-border pb-3">
           <dt className="text-sm text-muted-foreground">{label}</dt>
@@ -84,7 +84,7 @@ export function ContractGeneralSections({ data }: { data: ContractDetail }) {
         />
       </DetailPanel>
       <DetailPanel id="room-details" title="Khu trọ và phòng" icon={Home}>
-        <div className="grid gap-5 sm:grid-cols-[120px_1fr]">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-[120px_1fr]">
           <div className="grid h-28 place-items-center overflow-hidden rounded-2xl bg-accent text-link">
             <PropertyImage
               src={
@@ -141,7 +141,7 @@ export function ContractGeneralSections({ data }: { data: ContractDetail }) {
         icon={Users}
         className="xl:col-span-2"
       >
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           <div className="rounded-xl bg-muted p-4">
             <h3 className="font-bold text-foreground">Bên cho thuê</h3>
             <Description

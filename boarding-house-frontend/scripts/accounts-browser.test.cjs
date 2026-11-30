@@ -10,7 +10,10 @@ const origin = process.env.ACCOUNTS_BROWSER_ORIGIN || "http://localhost:3105";
 const browser =
   process.env.ACCOUNTS_BROWSER_PATH ||
   "C:/Program Files/Google/Chrome/Application/chrome.exe";
-const profile = fs.mkdtempSync("D:/DATN/accounts-browser-profile-");
+const profile = fs.mkdtempSync(
+  (process.env.BROWSER_TEST_ARTIFACTS || require("node:os").tmpdir()) +
+    "/accounts-browser-profile-",
+);
 const browserProcess = spawn(
   browser,
   [
@@ -655,7 +658,8 @@ async function intercept(event) {
       captureBeyondViewport: false,
     });
     fs.writeFileSync(
-      "D:/DATN/accounts-browser-accounts.png",
+      (process.env.BROWSER_TEST_ARTIFACTS || require("node:os").tmpdir()) +
+        "/accounts-browser-accounts.png",
       Buffer.from(accountsScreenshot.data, "base64"),
     );
     await command("Page.navigate", { url: `${origin}/admin/organizations` });
@@ -696,7 +700,8 @@ async function intercept(event) {
       captureBeyondViewport: false,
     });
     fs.writeFileSync(
-      "D:/DATN/accounts-browser-areas.png",
+      (process.env.BROWSER_TEST_ARTIFACTS || require("node:os").tmpdir()) +
+        "/accounts-browser-areas.png",
       Buffer.from(areasScreenshot.data, "base64"),
     );
     await command("Page.navigate", {

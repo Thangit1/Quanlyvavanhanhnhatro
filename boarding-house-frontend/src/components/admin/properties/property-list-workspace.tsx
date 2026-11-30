@@ -349,10 +349,7 @@ export function PropertyListPage() {
           ) : view === "cards" ? (
             <section className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
               {visible.map((p) => (
-                <article
-                  key={p.id}
-                  className="min-w-0 surface-card p-5 sm:p-6"
-                >
+                <article key={p.id} className="min-w-0 surface-card p-5 sm:p-6">
                   <PropertyImage
                     src={p.thumbnailUrl}
                     alt={`Ảnh nhà trọ ${p.name}`}
@@ -372,7 +369,9 @@ export function PropertyListPage() {
                     </div>
                     <StatusBadge status={p.status} />
                   </div>
-                  <p className="mt-3 text-sm text-muted-foreground">{p.address}</p>
+                  <p className="mt-3 text-sm text-muted-foreground">
+                    {p.address}
+                  </p>
                   <p className="mt-2 text-xs text-muted-foreground">
                     {context(p.id)?.organizationName ??
                       "Chưa có công ty quản lý"}{" "}
@@ -394,7 +393,9 @@ export function PropertyListPage() {
                       ["Bảo trì", p.maintenanceRooms],
                     ].map(([label, value]) => (
                       <div key={label}>
-                        <dt className="text-[11px] text-muted-foreground">{label}</dt>
+                        <dt className="text-[11px] text-muted-foreground">
+                          {label}
+                        </dt>
                         <dd className="mt-1 font-bold">{value}</dd>
                       </div>
                     ))}

@@ -24,6 +24,7 @@ import {
 import { ErrorState, PageLoading } from "@/components/shared/dashboard-ui";
 import type { CreateMaintenance } from "@/types/tenant-maintenance";
 import { validateVietnamPhone } from "@/lib/phone-validation";
+import { MaintenanceAiSuggestion } from "./maintenance-ai-suggestion";
 const pad = (n: number) => String(n).padStart(2, "0");
 const localNow = () => {
   const d = new Date();
@@ -186,7 +187,7 @@ export function MaintenanceNewPage() {
                 Bạn chưa có hợp đồng đang hiệu lực nên chưa thể gửi yêu cầu.
               </div>
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {locations.data.map((x) => (
                   <button
                     key={x.location.roomId}
@@ -246,7 +247,7 @@ export function MaintenanceNewPage() {
         {step === 2 && (
           <>
             <Title n={2} text="Chọn loại sự cố" />
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {categories.map(([code, name, desc, Icon]) => (
                 <button
                   key={code}
@@ -307,6 +308,20 @@ export function MaintenanceNewPage() {
                   className="mt-1 block w-full rounded-xl border p-3"
                 />
               </label>
+              <MaintenanceAiSuggestion
+                enabled={user?.activeRole === "TENANT"}
+                roomId={data.roomId}
+                title={data.title}
+                description={data.description}
+                onApply={(value) =>
+                  setData((x) => ({
+                    ...x,
+                    category: value.category,
+                    reportedPriority: value.reportedPriority,
+                    safetyRisk: x.safetyRisk || value.safetyRisk,
+                  }))
+                }
+              />
               {issueQuestions[data.category]?.length && (
                 <div className="rounded-xl bg-muted p-4">
                   <b className="text-sm">Thông tin nên bổ sung:</b>
@@ -323,7 +338,7 @@ export function MaintenanceNewPage() {
                 value={data.detectedAt}
                 onChange={(v) => patch("detectedAt", v)}
               />
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <Check
                   text="Xảy ra liên tục"
                   checked={data.continuousIssue}
@@ -402,7 +417,7 @@ export function MaintenanceNewPage() {
         {step === 5 && (
           <>
             <Title n={5} text="Thời gian thuận tiện" />
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field
                 type="date"
                 min={today()}
@@ -585,9 +600,7 @@ function Field({
         aria-invalid={Boolean(error)}
         className={`mt-1 block w-full rounded-xl border p-3 font-normal ${error ? "border-danger" : ""}`}
       />
-      {error && (
-        <span className="mt-1 block text-xs text-danger">{error}</span>
-      )}
+      {error && <span className="mt-1 block text-xs text-danger">{error}</span>}
     </label>
   );
 }
@@ -616,7 +629,9 @@ function Review({ k, v }: { k: string; v: string }) {
   return (
     <div>
       <b>{k}:</b>{" "}
-      <span className="whitespace-pre-wrap text-secondary-foreground">{v || "—"}</span>
+      <span className="whitespace-pre-wrap text-secondary-foreground">
+        {v || "—"}
+      </span>
     </div>
   );
 }

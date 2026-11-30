@@ -11,7 +11,11 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let child;
 async function main() {
   const ready = JSON.parse(
-    fs.readFileSync("D:/DATN/prompt16-browser-ready.json", "utf8"),
+    fs.readFileSync(
+      (process.env.BROWSER_TEST_ARTIFACTS || require("node:os").tmpdir()) +
+        "/prompt16-browser-ready.json",
+      "utf8",
+    ),
   );
   const logBytes = fs.readFileSync(
     path.join(backend, "room-images-verified-package.log"),

@@ -94,9 +94,7 @@ export function CoOccupantRequestDetailPage({
       <header className="rounded-3xl border bg-card p-6 shadow-card">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <p className="text-sm font-semibold text-link">
-              {d.requestCode}
-            </p>
+            <p className="text-sm font-semibold text-link">{d.requestCode}</p>
             <h1 className="mt-1 text-3xl font-black">{d.person.fullName}</h1>
             <p className="mt-1 text-sm text-muted-foreground">
               {label(requestTypeLabels, d.requestType)} · Gửi{" "}
@@ -144,7 +142,7 @@ export function CoOccupantRequestDetailPage({
           {error}
         </p>
       )}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Section title="Thông tin cá nhân">
           <Info name="Họ tên" value={d.person.fullName} />
           <Info name="Ngày sinh" value={formatDate(d.person.dateOfBirth)} />

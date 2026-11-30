@@ -46,4 +46,6 @@ public final class TenantMaintenanceResponses {
     public record ActionResult(long id,String status,long version) {}
     public record FileData(String fileName,String mimeType,byte[] content) {}
     public record AiAvailability(boolean available,String reason) {}
+    /** Gợi ý của AI: chỉ để người thuê tham khảo và tự bấm "Áp dụng"; không ghi vào yêu cầu. */
+    public record AiSuggestion(String status,String resultCode,String mode,String category,String priority,boolean safetyRisk,String reason,boolean requiresHumanReview) {}
 }

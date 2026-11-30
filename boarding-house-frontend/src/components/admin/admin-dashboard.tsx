@@ -100,7 +100,9 @@ function More({ href }: { href: string }) {
 }
 function Unavailable({ text }: { text: string }) {
   return (
-    <p className="rounded-xl bg-muted p-4 text-sm text-muted-foreground">{text}</p>
+    <p className="rounded-xl bg-muted p-4 text-sm text-muted-foreground">
+      {text}
+    </p>
   );
 }
 
@@ -174,7 +176,10 @@ export function AdminDashboard() {
           .toLocaleLowerCase("vi")
           .includes(search.trim().toLocaleLowerCase("vi")),
     ) ?? [];
-  const roomPage = Math.min(page, Math.max(0, Math.ceil(rooms.length / 12) - 1));
+  const roomPage = Math.min(
+    page,
+    Math.max(0, Math.ceil(rooms.length / 12) - 1),
+  );
   const visibleRooms = rooms.slice(roomPage * 12, roomPage * 12 + 12);
   const finance = overview.isError ? undefined : overview.data?.summary;
   const balances = debt.isError ? undefined : debt.data?.summary;
@@ -289,7 +294,7 @@ export function AdminDashboard() {
                   label="Tỷ lệ lấp đầy"
                   value={`${data.summary.occupancyRate}%`}
                   icon={<TrendingUp className="size-5" />}
-                  note="Phòng đang thuê / tổng phòng"
+                  note="Phòng đang thuê / phòng khai thác (không tính phòng bảo trì, ngừng dùng)"
                 />
               </section>
               {canReadFinance && (
@@ -400,7 +405,9 @@ export function AdminDashboard() {
                                 background: colors[r.status] ?? "#94a3b8",
                               }}
                             />
-                            <span className="text-muted-foreground">{r.label}</span>
+                            <span className="text-muted-foreground">
+                              {r.label}
+                            </span>
                             <strong className="ml-auto">{r.count}</strong>
                           </div>
                         ))}

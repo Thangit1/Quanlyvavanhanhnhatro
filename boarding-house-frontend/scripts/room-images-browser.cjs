@@ -4,7 +4,11 @@ const fs = require("node:fs"),
   path = require("node:path"),
   assert = require("node:assert/strict");
 const ready = JSON.parse(
-  fs.readFileSync("D:/DATN/prompt16-browser-ready.json", "utf8"),
+  fs.readFileSync(
+    (process.env.BROWSER_TEST_ARTIFACTS || require("node:os").tmpdir()) +
+      "/prompt16-browser-ready.json",
+    "utf8",
+  ),
 );
 assert.match(ready.api, /^http:\/\/127\.0\.0\.1:(?!8080\b)\d+\/api$/);
 const out = path.resolve(__dirname, "../../docs/qa/room-images");
@@ -93,7 +97,10 @@ async function file(name) {
   await command("DOM.setFileInputFiles", {
     nodeId: node.nodeId,
     files: (Array.isArray(name) ? name : [name]).map(
-      (n) => "D:/DATN/prompt12-fixtures/" + n,
+      (n) =>
+        (process.env.BROWSER_TEST_ARTIFACTS || require("node:os").tmpdir()) +
+        "/prompt12-fixtures/" +
+        n,
     ),
   });
 }
@@ -410,7 +417,8 @@ main()
       ),
     );
     fs.writeFileSync(
-      "D:/DATN/prompt16-browser-complete.json",
+      (process.env.BROWSER_TEST_ARTIFACTS || require("node:os").tmpdir()) +
+        "/prompt16-browser-complete.json",
       JSON.stringify({ runId: ready.runId, status }),
     );
     socket?.close();

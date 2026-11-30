@@ -5,7 +5,10 @@ import {
   tenantMaintenanceService,
   type MaintenanceQuery,
 } from "@/services/tenant-maintenance.service";
-import type { CreateMaintenance } from "@/types/tenant-maintenance";
+import type {
+  CreateMaintenance,
+  MaintenanceAiSuggestionRequest,
+} from "@/types/tenant-maintenance";
 export const useMaintenanceSummary = (enabled: boolean) =>
   useQuery({
     queryKey: ["tenant-maintenance-summary"],
@@ -117,3 +120,17 @@ export function useMaintenanceActions(id: number) {
     }),
   };
 }
+export const useMaintenanceAiAvailability = (enabled: boolean) =>
+  useQuery({
+    queryKey: ["tenant-maintenance-ai-availability"],
+    queryFn: ({ signal }) => tenantMaintenanceService.aiAvailability(signal),
+    enabled,
+    retry: 0,
+    staleTime: 60_000,
+  });
+/** Gợi ý loại sự cố/mức ưu tiên — không ghi gì vào yêu cầu. */
+export const useMaintenanceAiSuggestion = () =>
+  useMutation({
+    mutationFn: (payload: MaintenanceAiSuggestionRequest) =>
+      tenantMaintenanceService.aiSuggestion(payload),
+  });

@@ -7,18 +7,25 @@ const ts = require("typescript");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 
-function render(status, environment = "PRODUCTION", provider = "VNPAY") {
-  const source = fs.readFileSync(
-    "src/components/tenant/invoices/gateway-payment-panel.tsx",
-    "utf8",
-  );
-  const compiled = ts.transpileModule(source, {
+function load(file, mocks) {
+  const compiled = ts.transpileModule(fs.readFileSync(file, "utf8"), {
     compilerOptions: {
       module: ts.ModuleKind.CommonJS,
       jsx: ts.JsxEmit.ReactJSX,
       esModuleInterop: true,
     },
   }).outputText;
+  const sandbox = { exports: {} };
+  vm.runInNewContext(compiled, {
+    module: sandbox,
+    exports: sandbox.exports,
+    require: (name) =>
+      Object.hasOwn(mocks, name) ? mocks[name] : require(name),
+  });
+  return sandbox.exports;
+}
+
+function render(status, environment = "PRODUCTION", provider = "VNPAY") {
   let stateIndex = 0;
   const session = {
     id: 7,
@@ -33,24 +40,29 @@ function render(status, environment = "PRODUCTION", provider = "VNPAY") {
       useState: (initial) =>
         React.useState(stateIndex++ === 0 ? session : initial),
     },
-    "@/hooks/use-scoped-query": {
-      useScopedQuery: () => ({ data: [{ provider, environment }] }),
+    "@/hooks/use-tenant-gateway": {
+      useInvoiceGateways: () => ({ data: [{ provider, environment }] }),
+      useGatewayActions: () => ({
+        create: { mutateAsync: () => Promise.resolve(session) },
+        refresh: { mutateAsync: () => Promise.resolve(session) },
+        change: { mutateAsync: () => Promise.resolve(session) },
+      }),
     },
-    "@/services/api-client": { apiClient: {} },
     "@tanstack/react-query": {
       useQueryClient: () => ({ invalidateQueries: () => Promise.resolve() }),
     },
     "@/lib/api-error": { apiErrorMessage: () => "Provider error" },
   };
-  const sandbox = { exports: {} };
-  vm.runInNewContext(compiled, {
-    module: sandbox,
-    exports: sandbox.exports,
-    require: (name) =>
-      Object.hasOwn(mocks, name) ? mocks[name] : require(name),
-  });
+  mocks["./momo-mock-checkout"] = load(
+    "src/components/tenant/invoices/momo-mock-checkout.tsx",
+    { "@/lib/format": { formatCurrency: (v) => `${v} đ` } },
+  );
+  const panel = load(
+    "src/components/tenant/invoices/gateway-payment-panel.tsx",
+    mocks,
+  );
   return renderToStaticMarkup(
-    React.createElement(sandbox.exports.GatewayPaymentPanel, { invoiceId: 11 }),
+    React.createElement(panel.GatewayPaymentPanel, { invoiceId: 11 }),
   );
 }
 
@@ -77,12 +89,21 @@ test("sandbox success remains labelled and does not claim real payment", () => {
   assert.doesNotMatch(html, /href=/);
 });
 
-test("simulation controls are explicit and do not expose a real checkout link", () => {
+test("MoMo mock controls are explicit and do not expose a real checkout link", () => {
   const html = render("PENDING", "TEST", "SIMULATED");
-  assert.match(html, /Giả lập thành công/);
-  assert.match(html, /Giả lập thất bại/);
+  assert.match(html, /MoMo \(mô phỏng\)/);
+  assert.match(html, /MÔ PHỎNG · DEMO/);
+  assert.match(html, /Xác nhận thanh toán/);
+  assert.match(html, /Ví không đủ số dư/);
   assert.match(html, /không thu tiền thật/);
+  assert.match(html, /không trừ tiền thật/);
+  assert.match(html, /QR minh họa/);
   assert.doesNotMatch(html, /href=/);
+});
+test("MoMo mock success never claims the real invoice was paid", () => {
+  const html = render("TEST_SUCCEEDED", "TEST", "SIMULATED");
+  assert.match(html, /thanh toán thành công \(demo\)/);
+  assert.match(html, /Hóa đơn thật vẫn giữ công nợ/);
 });
 test("expired attempts allow retry but never claim collected money", () => {
   const html = render("EXPIRED");

@@ -55,7 +55,7 @@ export function CoOccupantOverviewPage() {
     !occupants.data
   )
     return (
-      <main className="min-h-[calc(100vh-4rem)] bg-[#e7eef8] p-4 sm:p-6">
+      <main className="min-h-[calc(100vh-4rem)] bg-background p-4 sm:p-6">
         <div className="mx-auto max-w-7xl">
           <ErrorState
             message={apiErrorMessage(
@@ -83,12 +83,14 @@ export function CoOccupantOverviewPage() {
     ],
   ] as const;
   return (
-    <main className="min-h-[calc(100vh-4rem)] bg-[#e7eef8] p-4 pb-28 sm:p-6 lg:pb-8">
+    <main className="min-h-[calc(100vh-4rem)] bg-background p-4 pb-28 sm:p-6 lg:pb-8">
       <div className="mx-auto max-w-7xl space-y-6">
         <RepresentativeInvitations />
         <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-sm text-muted-foreground">Trang chủ / Người ở cùng</p>
+            <p className="text-sm text-muted-foreground">
+              Trang chủ / Người ở cùng
+            </p>
             <h1 className="mt-1 text-3xl font-black text-foreground">
               Người ở cùng
             </h1>
@@ -179,10 +181,7 @@ export function CoOccupantOverviewPage() {
         </section>
         <section className="grid grid-cols-2 gap-3 md:grid-cols-5">
           {cards.map(([name, value, Icon]) => (
-            <article
-              key={name}
-              className="surface-card p-4 "
-            >
+            <article key={name} className="surface-card p-4 ">
               <Icon className="size-5 text-link" />
               <p className="mt-3 text-2xl font-black">{value}</p>
               <p className="text-sm text-muted-foreground">{name}</p>
@@ -219,10 +218,7 @@ export function CoOccupantOverviewPage() {
             <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {occupants.data.content.length ? (
                 occupants.data.content.map((o) => (
-                  <article
-                    key={o.id}
-                    className="surface-card p-5 sm:p-6 "
-                  >
+                  <article key={o.id} className="surface-card p-5 sm:p-6 ">
                     <div className="flex gap-3">
                       <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-accent font-black text-link">
                         {initials(o.fullName)}

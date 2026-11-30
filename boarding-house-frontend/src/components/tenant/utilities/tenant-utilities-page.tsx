@@ -170,7 +170,7 @@ export function TenantUtilitiesPage() {
                 </button>
               </div>
 
-              <section className="grid gap-4 lg:grid-cols-2">
+              <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <UtilityCard
                   title="Điện"
                   icon={Zap}
@@ -212,7 +212,9 @@ export function TenantUtilitiesPage() {
                       <h2 className="text-lg font-extrabold text-foreground">
                         Mức tiêu thụ
                       </h2>
-                      <p className="text-sm text-muted-foreground">6 tháng gần nhất</p>
+                      <p className="text-sm text-muted-foreground">
+                        6 tháng gần nhất
+                      </p>
                     </div>
                     <div className="flex rounded-xl bg-muted p-1">
                       {(["electricity", "water"] as const).map((type) => (
@@ -438,7 +440,9 @@ function CostSummary({
             <p className="font-semibold text-success">
               Đã được tính vào hóa đơn tháng {periodLabel(period)}
             </p>
-            <p className="text-sm text-muted-foreground">Mã hóa đơn: {invoice.code}</p>
+            <p className="text-sm text-muted-foreground">
+              Mã hóa đơn: {invoice.code}
+            </p>
           </div>
           <Link
             href={`/tenant/invoices/${invoice.id}`}
@@ -463,7 +467,9 @@ function UtilityHistory({
 }) {
   return (
     <section className="surface-card p-4 sm:p-6">
-      <h2 className="text-lg font-extrabold text-foreground">Lịch sử sử dụng</h2>
+      <h2 className="text-lg font-extrabold text-foreground">
+        Lịch sử sử dụng
+      </h2>
       <div className="mt-4 hidden overflow-x-auto md:block">
         <table className="w-full min-w-[720px] text-left text-sm">
           <thead className="border-b border-border text-muted-foreground">
@@ -713,7 +719,9 @@ function UtilityEmpty({ text }: { text: string }) {
       <h2 className="mt-4 text-lg font-extrabold text-foreground">
         Chưa có dữ liệu điện nước.
       </h2>
-      <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">{text}</p>
+      <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
+        {text}
+      </p>
     </section>
   );
 }
@@ -779,7 +787,7 @@ export function UtilitiesSkeleton() {
         <div className="h-5 w-full max-w-xl animate-pulse rounded bg-slate-200" />
       </div>
       <div className="h-32 animate-pulse rounded-2xl bg-slate-200" />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="h-80 animate-pulse rounded-2xl bg-slate-200" />
         <div className="h-80 animate-pulse rounded-2xl bg-slate-200" />
       </div>

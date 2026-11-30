@@ -4,7 +4,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 const ready = JSON.parse(
-  fs.readFileSync("D:/DATN/prompt11-browser-ready.json", "utf8"),
+  fs.readFileSync(
+    (process.env.BROWSER_TEST_ARTIFACTS || require("node:os").tmpdir()) +
+      "/prompt11-browser-ready.json",
+    "utf8",
+  ),
 );
 const output = path.resolve(__dirname, "../../docs/qa/evidence");
 fs.mkdirSync(output, { recursive: true });
@@ -343,7 +347,8 @@ main()
       JSON.stringify(result, null, 2),
     );
     fs.writeFileSync(
-      "D:/DATN/prompt11-browser-complete.json",
+      (process.env.BROWSER_TEST_ARTIFACTS || require("node:os").tmpdir()) +
+        "/prompt11-browser-complete.json",
       JSON.stringify({ runId: ready.runId, status: result.status }),
     );
     socket?.close();

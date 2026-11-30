@@ -91,7 +91,9 @@ export function MaintenanceFormPage() {
             <ArrowLeft className="size-5" />
           </Link>
           <div>
-            <p className="text-sm text-muted-foreground">Bảo trì / Tạo yêu cầu</p>
+            <p className="text-sm text-muted-foreground">
+              Bảo trì / Tạo yêu cầu
+            </p>
             <h1 className="text-2xl font-black">Thông tin sự cố</h1>
           </div>
         </div>

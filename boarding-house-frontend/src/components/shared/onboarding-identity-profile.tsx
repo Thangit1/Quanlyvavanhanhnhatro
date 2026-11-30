@@ -5,8 +5,7 @@ import Link from "next/link";
 import type { OnboardingDetail } from "@/types/contract-onboarding";
 import { formatDate } from "@/lib/format";
 
-const input =
-  "mt-1 w-full rounded-xl border border-input px-3 py-2 text-sm";
+const input = "mt-1 w-full rounded-xl border border-input px-3 py-2 text-sm";
 const button =
   "rounded-xl bg-blue-700 px-4 py-2 text-sm text-white disabled:opacity-40";
 
@@ -37,7 +36,9 @@ export function OnboardingIdentityProfile({
           <div
             key={f.key}
             className={
-              f.present ? "text-secondary-foreground" : "font-semibold text-warning"
+              f.present
+                ? "text-secondary-foreground"
+                : "font-semibold text-warning"
             }
           >
             <dt>{f.label}</dt>
@@ -259,7 +260,10 @@ export function OnboardingIdentityProfile({
               aria-describedby="identity-reference-help"
             />
           </label>
-          <p id="identity-reference-help" className="text-xs text-secondary-foreground">
+          <p
+            id="identity-reference-help"
+            className="text-xs text-secondary-foreground"
+          >
             Nhập mã hồ sơ, mã tệp giấy tờ hoặc số biên bản đã kiểm tra để truy
             vết. Đây không phải mã OTP và không thay thế việc xem chứng từ.
           </p>

@@ -187,7 +187,9 @@ export function TenantDetailPage({ tenantId }: { tenantId: number }) {
                 {d.hasAccount ? (
                   <StatusBadge status={d.accountStatus ?? "ACTIVE"} />
                 ) : (
-                  <span className="font-semibold text-secondary-foreground">Chưa tạo</span>
+                  <span className="font-semibold text-secondary-foreground">
+                    Chưa tạo
+                  </span>
                 )}
                 {canWrite && (
                   <button
@@ -1069,7 +1071,9 @@ function Card({
         <h3 className="font-bold">{title}</h3>
         <StatusBadge status={status} />
       </div>
-      <div className="mt-2 space-y-1 text-sm text-secondary-foreground">{children}</div>
+      <div className="mt-2 space-y-1 text-sm text-secondary-foreground">
+        {children}
+      </div>
     </article>
   );
 }

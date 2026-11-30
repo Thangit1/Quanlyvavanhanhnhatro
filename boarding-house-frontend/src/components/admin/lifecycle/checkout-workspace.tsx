@@ -487,15 +487,21 @@ function Workspace({
                         </b>
                         <p>{r.tenant_name}</p>
                         {portal === "accountant" ? (
-                          <button type="button" className="text-xs text-link underline" onClick={() => setContract(r.contract_id)}>
+                          <button
+                            type="button"
+                            className="text-xs text-link underline"
+                            onClick={() => setContract(r.contract_id)}
+                          >
                             Hồ sơ quyết toán
                           </button>
-                        ) : <Link
-                          className="text-xs text-link underline"
-                          href={`/${portal}/contracts/${r.contract_id}`}
-                        >
-                          Hợp đồng nguồn
-                        </Link>}
+                        ) : (
+                          <Link
+                            className="text-xs text-link underline"
+                            href={`/${portal}/contracts/${r.contract_id}`}
+                          >
+                            Hợp đồng nguồn
+                          </Link>
+                        )}
                       </td>
                       <td className="p-4">
                         {formatDate(r.created_at)}

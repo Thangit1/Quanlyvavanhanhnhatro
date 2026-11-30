@@ -7,8 +7,7 @@ import type {
 } from "@/types/contract-onboarding";
 import { formatDate } from "@/lib/format";
 
-const input =
-  "mt-1 w-full rounded-xl border border-input px-3 py-2 text-sm";
+const input = "mt-1 w-full rounded-xl border border-input px-3 py-2 text-sm";
 const button =
   "rounded-xl bg-blue-700 px-4 py-2 text-sm text-white disabled:opacity-40";
 const conditions: Record<string, string> = {

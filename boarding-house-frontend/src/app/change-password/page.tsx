@@ -34,8 +34,7 @@ export default function Page() {
       setBusy(false);
     }
   }
-  const input =
-    "min-h-12 w-full rounded-xl border border-border p-3 text-sm";
+  const input = "min-h-12 w-full rounded-xl border border-border p-3 text-sm";
   return (
     <main className="grid min-h-screen place-items-center bg-muted p-5">
       <section className="w-full max-w-lg space-y-5 surface-card p-8 ">

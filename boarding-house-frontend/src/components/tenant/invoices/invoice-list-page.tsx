@@ -55,7 +55,7 @@ export function InvoiceListPage() {
       {summary.isError ? (
         <ErrorState onRetry={() => void summary.refetch()} />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Card
             icon={WalletCards}
             title="Công nợ còn lại"
@@ -143,14 +143,10 @@ export function InvoiceListPage() {
                 <span>
                   Hạn: {date(x.dueDate)}
                   {x.overdueDays > 0 && (
-                    <b className="ml-2 text-danger">
-                      quá {x.overdueDays} ngày
-                    </b>
+                    <b className="ml-2 text-danger">quá {x.overdueDays} ngày</b>
                   )}
                 </span>
-                <span className="font-semibold text-link">
-                  Xem chi tiết →
-                </span>
+                <span className="font-semibold text-link">Xem chi tiết →</span>
               </div>
             </Link>
           ))}

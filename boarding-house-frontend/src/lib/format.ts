@@ -30,6 +30,8 @@ const labels: Record<string, string> = {
   PARTIALLY_PAID: "Thanh toán một phần",
   PAID: "Đã thanh toán",
   OVERDUE: "Quá hạn",
+  ISSUED: "Chờ thanh toán",
+  SUBMITTED: "Đã gửi",
   CANCELLED: "Đã hủy",
   ACTIVE: "Đang hiệu lực",
   EXPIRED: "Đã hết hạn",

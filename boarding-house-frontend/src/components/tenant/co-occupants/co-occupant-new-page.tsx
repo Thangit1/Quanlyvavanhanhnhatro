@@ -232,7 +232,7 @@ export function CoOccupantNewPage() {
           )}
           <div className="mt-5">
             {step === 0 && (
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field labelText="Họ và tên" required>
                   <input
                     value={form.fullName}
@@ -300,7 +300,7 @@ export function CoOccupantNewPage() {
               </div>
             )}
             {step === 1 && (
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field labelText="Số điện thoại" required>
                   <input
                     type="tel"
@@ -359,7 +359,7 @@ export function CoOccupantNewPage() {
             )}
             {step === 2 && (
               <div className="space-y-5">
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Field labelText="Loại giấy tờ" required>
                     <select
                       value={form.identityDocument.type}
@@ -428,7 +428,7 @@ export function CoOccupantNewPage() {
                     {overview.data.contract.code}
                   </p>
                 </div>
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Field labelText="Ngày dự kiến chuyển vào" required>
                     <input
                       type="date"
@@ -510,7 +510,7 @@ export function CoOccupantNewPage() {
             )}
             {step === 5 && (
               <div className="space-y-5">
-                <div className="grid gap-4 rounded-2xl bg-muted p-5 text-sm sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 rounded-2xl bg-muted p-5 text-sm sm:grid-cols-2">
                   <Review name="Họ tên" value={form.fullName} />
                   <Review
                     name="Ngày sinh"

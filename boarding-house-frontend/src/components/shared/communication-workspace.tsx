@@ -536,57 +536,63 @@ function CommunicationBody({ initialTab }: { initialTab: string }) {
       ) : (
         <>
           <PageToolbar>
-            <label className="text-xs text-muted-foreground">
-              Công ty
-              <select
-                aria-label="Công ty thông báo"
-                className={input}
-                value={company}
-                onChange={(e) => {
-                  setCompany(Number(e.target.value));
-                  changeProperty(
-                    Number(e.target.value)
-                      ? (opt?.properties.find(
-                          (p) => p.organizationId === Number(e.target.value),
-                        )?.id ?? 0)
-                      : 0,
-                  );
-                }}
-              >
-                <option value={0}>Tất cả công ty</option>
-                {Array.from(
-                  new Map(
-                    opt?.properties
-                      .filter((p) => p.organizationId)
-                      .map((p) => [p.organizationId, p.organizationName]),
-                  ).entries(),
-                ).map(([id, name]) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="text-xs text-muted-foreground">
-              Nhà trọ
-              <select
-                aria-label="Nhà trọ thông báo"
-                className={input}
-                value={property}
-                onChange={(e) => changeProperty(Number(e.target.value))}
-              >
-                <option value={0} disabled={!!company}>
-                  {company
-                    ? "Chọn nhà trong công ty"
-                    : "Tất cả nhà trong phạm vi"}
-                </option>
-                {effectiveProperties.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {/* Người thuê chỉ có thông báo của mình: không cần chọn công ty/nhà trọ. */}
+            {user?.activeRole !== "TENANT" && (
+              <>
+                <label className="text-xs text-muted-foreground">
+                  Công ty
+                  <select
+                    aria-label="Công ty thông báo"
+                    className={input}
+                    value={company}
+                    onChange={(e) => {
+                      setCompany(Number(e.target.value));
+                      changeProperty(
+                        Number(e.target.value)
+                          ? (opt?.properties.find(
+                              (p) =>
+                                p.organizationId === Number(e.target.value),
+                            )?.id ?? 0)
+                          : 0,
+                      );
+                    }}
+                  >
+                    <option value={0}>Tất cả công ty</option>
+                    {Array.from(
+                      new Map(
+                        opt?.properties
+                          .filter((p) => p.organizationId)
+                          .map((p) => [p.organizationId, p.organizationName]),
+                      ).entries(),
+                    ).map(([id, name]) => (
+                      <option key={id} value={id}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="text-xs text-muted-foreground">
+                  Nhà trọ
+                  <select
+                    aria-label="Nhà trọ thông báo"
+                    className={input}
+                    value={property}
+                    onChange={(e) => changeProperty(Number(e.target.value))}
+                  >
+                    <option value={0} disabled={!!company}>
+                      {company
+                        ? "Chọn nhà trong công ty"
+                        : "Tất cả nhà trong phạm vi"}
+                    </option>
+                    {effectiveProperties.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            )}
             {["inbox", "history"].includes(tab) && (
               <>
                 <input

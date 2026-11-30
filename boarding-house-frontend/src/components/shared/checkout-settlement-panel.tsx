@@ -203,12 +203,18 @@ export function CheckoutSettlementPanel({
             nguyên; khoản thu dư cần điều chỉnh hoặc thỏa thuận RETAIN_AS_BILLED
             hợp lệ.
           </p>
-          {portal!=="accountant" ? <Link
-            className="text-link underline"
-            href={`/${portal}/contracts/${contractId}`}
-          >
-            Hồ sơ hợp đồng và biên bản nhận phòng
-          </Link> : <p className="text-sm text-muted-foreground">Thông tin hợp đồng được hiển thị trong hồ sơ quyết toán này.</p>}
+          {portal !== "accountant" ? (
+            <Link
+              className="text-link underline"
+              href={`/${portal}/contracts/${contractId}`}
+            >
+              Hồ sơ hợp đồng và biên bản nhận phòng
+            </Link>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Thông tin hợp đồng được hiển thị trong hồ sơ quyết toán này.
+            </p>
+          )}
           {d.obligations?.map((i) => (
             <Link
               key={String(i.id)}

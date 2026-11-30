@@ -517,9 +517,7 @@ export function InvoiceListPage({ debtOnly = false }: { debtOnly?: boolean }) {
                       className="rounded-xl border p-4"
                     >
                       <div className="flex justify-between gap-2">
-                        <strong className="text-link">
-                          {i.invoiceCode}
-                        </strong>
+                        <strong className="text-link">{i.invoiceCode}</strong>
                         <InvoiceBadge status={i.status} />
                       </div>
                       <p className="mt-2 text-sm">

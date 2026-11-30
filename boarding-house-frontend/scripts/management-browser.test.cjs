@@ -5,7 +5,10 @@ const fs = require("node:fs"),
   assert = require("node:assert/strict"),
   { spawn } = require("node:child_process");
 const origin = process.env.MANAGEMENT_BROWSER_ORIGIN || "http://localhost:3000";
-const profile = fs.mkdtempSync("D:/DATN/management-browser-profile-");
+const profile = fs.mkdtempSync(
+  (process.env.BROWSER_TEST_ARTIFACTS || require("node:os").tmpdir()) +
+    "/management-browser-profile-",
+);
 const browserProcess = spawn(
   process.env.MANAGEMENT_BROWSER_PATH ||
     "C:/Program Files/Google/Chrome/Application/chrome.exe",

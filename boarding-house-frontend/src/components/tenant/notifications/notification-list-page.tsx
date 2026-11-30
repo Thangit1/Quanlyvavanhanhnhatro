@@ -132,7 +132,7 @@ export function NotificationListPage() {
       {summary.isError ? (
         <ErrorState onRetry={() => void summary.refetch()} />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <SummaryCard title="Chưa đọc" value={summary.data?.totalUnread} />
           <SummaryCard
             title="Cần xử lý"

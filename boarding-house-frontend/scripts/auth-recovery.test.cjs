@@ -122,6 +122,28 @@ test("same-origin proxy preserves cookies/rotation/deletion and forwards only al
     });
   const login = await proxyBackend(request("auth/login"), ["auth", "login"]);
   assert.equal(login.status, 200);
+  const seenBefore = seen.length;
+  const foreign = (proxy) =>
+    proxy(
+      new Request("http://localhost:3000/api/backend/auth/login", {
+        method: "POST",
+        headers: {
+          Origin: "https://public.test.invalid",
+          "X-Auth-Request": "1",
+          "Content-Type": "application/json",
+        },
+        body: "{}",
+      }),
+      ["auth", "login"],
+    );
+  assert.equal((await foreign(proxyBackend)).status, 403);
+  const behindTunnel = load("src/lib/backend-proxy.ts", {
+    AUTH_PROXY_BACKEND_URL: `http://127.0.0.1:${server.address().port}/api`,
+    AUTH_PROXY_ALLOWED_ORIGINS:
+      "https://public.test.invalid/, javascript:alert(1)",
+  });
+  assert.equal((await foreign(behindTunnel.proxyBackend)).status, 200);
+  seen.splice(seenBefore); // giữ nguyên chỉ số các kiểm tra bên dưới
   const cookies = login.headers.getSetCookie();
   assert.equal(cookies.length, 1);
   assert.match(cookies[0], /Path=\/api\/backend\/auth/);

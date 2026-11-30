@@ -244,10 +244,7 @@ export function ReportKpi({
   hint?: string;
 }) {
   return (
-    <article
-      className="surface-card p-4 "
-      title={hint}
-    >
+    <article className="surface-card p-4 " title={hint}>
       <span className="grid size-10 place-items-center rounded-xl bg-accent text-link">
         <Icon className="size-5" />
       </span>

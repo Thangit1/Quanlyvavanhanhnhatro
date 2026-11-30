@@ -650,7 +650,9 @@ export function CreateAccountWizard({
                 <h3 className="font-bold">Xem trước tài khoản</h3>
                 <dl className="space-y-3 rounded-xl bg-muted p-4 text-sm">
                   <div>
-                    <dt className="text-muted-foreground">Họ tên / Đăng nhập</dt>
+                    <dt className="text-muted-foreground">
+                      Họ tên / Đăng nhập
+                    </dt>
                     <dd className="font-semibold">
                       {data.fullName} · {data.email || data.phone}
                     </dd>

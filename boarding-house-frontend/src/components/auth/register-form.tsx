@@ -197,9 +197,7 @@ export function RegisterForm() {
             className={inputClass}
           />
           {errors.email && (
-            <p className="mt-1.5 text-sm text-danger">
-              {errors.email.message}
-            </p>
+            <p className="mt-1.5 text-sm text-danger">{errors.email.message}</p>
           )}
         </div>
         <div className="grid gap-5 sm:grid-cols-2">
@@ -243,7 +241,9 @@ export function RegisterForm() {
           </div>
         </div>
         <div className="rounded-xl bg-muted p-4 text-sm text-secondary-foreground">
-          <p className="font-semibold text-secondary-foreground">Mật khẩu an toàn cần:</p>
+          <p className="font-semibold text-secondary-foreground">
+            Mật khẩu an toàn cần:
+          </p>
           <div className="mt-2 grid gap-1 sm:grid-cols-2">
             <span className="flex items-center gap-2">
               <CheckCircle2 className="size-4 text-success" />
@@ -292,10 +292,7 @@ export function RegisterForm() {
       </form>
       <p className="mt-7 text-center text-muted-foreground">
         Đã có tài khoản?{" "}
-        <Link
-          href="/login"
-          className="font-semibold text-link hover:underline"
-        >
+        <Link href="/login" className="font-semibold text-link hover:underline">
           Đăng nhập
         </Link>
       </p>

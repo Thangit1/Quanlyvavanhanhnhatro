@@ -301,7 +301,7 @@ public class DepositLedgerService {
     }
 
     private Map<String,Object> account(AuthenticatedUser p,long id,boolean lock) {
-        requireUser(p);Map<String,Object>d=jdbc.sql("SELECT * FROM tenant_deposits WHERE id=:id").param("id",id).query(DepositLedgerService::row).optional().orElseThrow(()->fail("DEPOSIT_NOT_FOUND","Không tìm thấy sổ cọc."));
+        requireUser(p);Map<String,Object>d=jdbc.sql("SELECT * FROM tenant_deposits WHERE id=:id").param("id",id).query(DepositLedgerService::row).optional().orElseThrow(()->new AuthException(HttpStatus.NOT_FOUND,"DEPOSIT_NOT_FOUND","Không tìm thấy sổ cọc."));
         boolean access=switch(p.activeRole()) {
             case OWNER,MANAGER -> lifecycle.propertyAccess(p.id(),p.activeRole(),num(d,"property_id"));
             case ACCOUNTANT -> accounting.profileExists(p.id())&&accounting.canAccess(p.id(),num(d,"property_id"));
@@ -309,6 +309,8 @@ public class DepositLedgerService {
                     (d.get("booking_id")!=null && jdbc.sql("SELECT COUNT(*) FROM rental_bookings b JOIN tenant_profiles tp ON tp.id=b.tenant_profile_id WHERE b.id=:id AND tp.user_id=:user").param("id",d.get("booking_id")).param("user",p.id()).query(Long.class).single()>0);
             default -> false;
         };
+        // Người thuê: sổ cọc của người khác trả 404 giống "không tồn tại" để không lộ id có thật.
+        if(!access&&p.activeRole()==RoleCode.TENANT)throw new AuthException(HttpStatus.NOT_FOUND,"DEPOSIT_NOT_FOUND","Không tìm thấy sổ cọc.");
         if(!access)throw new AuthException(HttpStatus.FORBIDDEN,"DEPOSIT_ACCESS_DENIED","Bạn không có quyền với sổ cọc này.");
         if(p.activeRole()==RoleCode.MANAGER)new com.thangit.boardinghouse.security.PropertyAuthorization(jdbc,new com.thangit.boardinghouse.security.SecurityAudit(jdbc)).require(p,num(d,"property_id"),lock?com.thangit.boardinghouse.security.PropertyAuthorization.Capability.FINANCE_WRITE:com.thangit.boardinghouse.security.PropertyAuthorization.Capability.FINANCE_READ);
         if(lock) {accounting.lockPaymentScope(num(d,"property_id"));return jdbc.sql("SELECT * FROM tenant_deposits WHERE id=:id FOR UPDATE").param("id",id).query().singleRow();}return d;

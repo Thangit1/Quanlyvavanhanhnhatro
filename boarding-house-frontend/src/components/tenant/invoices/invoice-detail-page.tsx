@@ -120,7 +120,7 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId: number }) {
           {message}
         </div>
       )}
-      <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.5fr_1fr]">
         <section className="surface-card p-5 sm:p-6 ">
           <h2 className="text-lg font-bold">Chi tiết hạng mục</h2>
           <div className="mt-4 overflow-x-auto">
@@ -138,7 +138,9 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId: number }) {
                   <tr key={x.id} className="border-t">
                     <td className="p-3">
                       <b>{x.name}</b>
-                      <p className="text-xs text-muted-foreground">{x.description}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {x.description}
+                      </p>
                     </td>
                     <td className="p-3">
                       {x.quantity} {x.unit}
@@ -198,7 +200,7 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId: number }) {
       </div>
       {d.utilityReadings.length > 0 && (
         <Section title="Chỉ số điện nước">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {d.utilityReadings.map((x) => (
               <div key={x.type} className="rounded-xl bg-muted p-4">
                 <b>{label(x.type)}</b>
@@ -214,7 +216,7 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId: number }) {
           </div>
         </Section>
       )}
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Section title="Lịch sử thanh toán">
           {d.payments.length ? (
             d.payments.map((x) => (
@@ -274,7 +276,9 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId: number }) {
                 </b>
                 <InvoiceBadge status={x.status} />
               </div>
-              <p className="mt-1 text-sm text-secondary-foreground">{x.description}</p>
+              <p className="mt-1 text-sm text-secondary-foreground">
+                {x.description}
+              </p>
               {x.managerResponse && (
                 <p className="mt-2 rounded-lg bg-accent p-2 text-sm">
                   Phản hồi: {x.managerResponse}

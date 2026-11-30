@@ -61,10 +61,7 @@ export function TechnicianDashboard() {
     >
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
         {cards.map(([label, value, Icon, tone]) => (
-          <article
-            key={label}
-            className="surface-card p-4 "
-          >
+          <article key={label} className="surface-card p-4 ">
             <Icon className={`size-5 ${tone}`} />
             <p className="mt-4 text-sm text-muted-foreground">{label}</p>
             <p className="mt-1 text-2xl font-black text-foreground">{value}</p>
@@ -153,7 +150,10 @@ export function TechnicianDashboard() {
             <div className="mt-3 space-y-2">
               {d.pendingActions.length ? (
                 d.pendingActions.map((x) => (
-                  <p key={x} className="flex gap-2 text-sm text-secondary-foreground">
+                  <p
+                    key={x}
+                    className="flex gap-2 text-sm text-secondary-foreground"
+                  >
                     <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-500" />
                     {x}
                   </p>

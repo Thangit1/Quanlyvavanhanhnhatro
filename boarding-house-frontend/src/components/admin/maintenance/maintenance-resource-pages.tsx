@@ -146,10 +146,7 @@ export function PreventivePage() {
       )}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {query.data?.map((x) => (
-          <div
-            key={x.id}
-            className="surface-card p-5 sm:p-6 "
-          >
+          <div key={x.id} className="surface-card p-5 sm:p-6 ">
             <div className="flex justify-between">
               <Repeat2 className="size-5 text-link" />
               <span className="rounded-full bg-success-muted px-2 py-1 text-xs font-bold text-success">
@@ -157,7 +154,9 @@ export function PreventivePage() {
               </span>
             </div>
             <h3 className="mt-4 font-black">{x.name}</h3>
-            <p className="mt-1 text-sm text-muted-foreground">{x.propertyName}</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {x.propertyName}
+            </p>
             <p className="mt-4 text-sm">
               Lần tiếp theo: <b>{formatDate(x.nextRunDate)}</b>
             </p>
@@ -277,10 +276,7 @@ export function AssetsPage() {
     >
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {options.data?.assets.map((x) => (
-          <div
-            key={x.id}
-            className="surface-card p-5 sm:p-6 "
-          >
+          <div key={x.id} className="surface-card p-5 sm:p-6 ">
             <Wrench className="size-6 text-link" />
             <h3 className="mt-3 font-black">{x.name}</h3>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -315,10 +311,7 @@ export function ReportsPage() {
               `${Number(query.data.averageHours).toFixed(1)} giờ`,
             ],
           ].map((x) => (
-            <div
-              key={String(x[0])}
-              className="surface-card p-5 sm:p-6 "
-            >
+            <div key={String(x[0])} className="surface-card p-5 sm:p-6 ">
               <p className="text-sm text-muted-foreground">{x[0]}</p>
               <p className="mt-2 text-2xl font-black">{x[1]}</p>
             </div>

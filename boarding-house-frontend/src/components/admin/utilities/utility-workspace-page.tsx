@@ -26,6 +26,8 @@ import {
 import { adminInvoiceService } from "@/services/admin-invoice.service";
 import type { BulkPreview } from "@/types/admin-invoice";
 import { readingEstimate, validUtilityDrafts } from "@/lib/utility-workspace";
+import { useUtilityAiAvailability } from "@/hooks/use-utility-anomaly-ai";
+import { UtilityAiExplanation } from "./utility-ai-explanation";
 import { apiErrorMessage } from "@/lib/api-error";
 import { formatCurrency, formatDate } from "@/lib/format";
 
@@ -281,6 +283,8 @@ function Workspace({
     { propertyId, keyword: search || undefined, size: 20 },
     user?.activeRole !== "ACCOUNTANT",
   );
+  const portal = user?.activeRole === "ACCOUNTANT" ? "accountant" : "admin";
+  const aiAvailability = useUtilityAiAvailability(propertyId, portal);
   const storageKey = `utility-draft:${user?.id}:${user?.activeRole}:${propertyId}:${period}`;
   const dirty = Object.keys(drafts).length > 0;
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
@@ -491,10 +495,7 @@ function Workspace({
         </p>
       )}
       {notice && (
-        <p
-          role="status"
-          className="rounded-xl bg-accent p-3 text-sm text-link"
-        >
+        <p role="status" className="rounded-xl bg-accent p-3 text-sm text-link">
           {notice}
         </p>
       )}
@@ -744,6 +745,18 @@ function Workspace({
                                   "Chưa chốt",
                               ))}
                       </p>
+                      {aiAvailability.data?.available &&
+                        warning(row, type) &&
+                        e?.consumption != null && (
+                          <UtilityAiExplanation
+                            propertyId={propertyId}
+                            contractId={row.id}
+                            period={period}
+                            type={type === "WATER" ? "WATER" : "ELECTRICITY"}
+                            consumption={e.consumption}
+                            portal={portal}
+                          />
+                        )}
                       {result && !result.success && (
                         <p role="alert" className="text-xs text-danger">
                           {result.message}

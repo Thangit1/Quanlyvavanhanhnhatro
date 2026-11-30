@@ -481,7 +481,9 @@ function ContractTableRow({ contract }: { contract: AdminContractRow }) {
       </td>
       <td className="px-5 py-4">
         <p className="font-semibold text-foreground">{contract.propertyName}</p>
-        <p className="mt-1 text-xs text-muted-foreground">Phòng {contract.roomCode}</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Phòng {contract.roomCode}
+        </p>
       </td>
       <td className="px-5 py-4">
         <p className="font-medium text-foreground">
@@ -582,7 +584,9 @@ function ContractMobileCard({ contract }: { contract: AdminContractRow }) {
 function RemainingDays({ value }: { value: number }) {
   if (value < 0)
     return (
-      <p className="mt-1 text-xs font-medium text-muted-foreground">Đã hết hạn</p>
+      <p className="mt-1 text-xs font-medium text-muted-foreground">
+        Đã hết hạn
+      </p>
     );
   return (
     <p

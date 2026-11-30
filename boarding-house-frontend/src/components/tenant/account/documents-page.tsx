@@ -181,12 +181,9 @@ export function DocumentsPage() {
       ) : !query.data?.length ? (
         <EmptyState text="Bạn chưa có giấy tờ nào." />
       ) : (
-        <section className="grid gap-4 sm:grid-cols-2">
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {query.data.map((d) => (
-            <article
-              key={d.id}
-              className="surface-card p-5 sm:p-6 "
-            >
+            <article key={d.id} className="surface-card p-5 sm:p-6 ">
               <div className="flex items-start gap-3">
                 <span className="grid size-11 place-items-center rounded-xl bg-accent text-link">
                   <FileCheck2 />
