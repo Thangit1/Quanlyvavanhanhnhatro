@@ -40,6 +40,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class AssistantServiceImpl implements AssistantService {
     static final int MAX_CONTEXT = 9000;
+    /** Lỗi hạn mức AI: chuyển sang trả lời theo quy tắc thay vì báo lỗi. */
+    static final java.util.Set<String> LIMIT_CODES = java.util.Set.of("AI_MONTHLY_LIMIT_REACHED", "AI_DAILY_LIMIT_REACHED");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final Map<String, String> STATUS = Map.ofEntries(
             Map.entry("VACANT", "trống"), Map.entry("AVAILABLE", "trống"), Map.entry("OCCUPIED", "đang thuê"),
@@ -57,13 +59,15 @@ public class AssistantServiceImpl implements AssistantService {
     private final DashboardService dashboard;
     private final AssistantRepository repository;
     private final AssistantAi assistant;
+    private final AssistantTools tools;
 
     public AssistantServiceImpl(TenantHomeService tenantHome, DashboardService dashboard,
-                                AssistantRepository repository, AssistantAi assistant) {
+                                AssistantRepository repository, AssistantAi assistant, AssistantTools tools) {
         this.tenantHome = tenantHome;
         this.dashboard = dashboard;
         this.repository = repository;
         this.assistant = assistant;
+        this.tools = tools;
     }
 
     /** Chủ nhà có cấu hình AI dùng cho câu hỏi này, hoặc mã lý do chưa dùng được. */
@@ -72,6 +76,9 @@ public class AssistantServiceImpl implements AssistantService {
     @Override
     public Availability availability(AuthenticatedUser principal, Long propertyId) {
         Scope scope = scope(principal, propertyId);
+        // Người thuê chưa có phòng: vẫn hỏi được cách dùng app (không đọc dữ liệu nào, không gọi AI).
+        if (guideOnly(principal, scope))
+            return new Availability(true, scope.reason(), "GUIDE", AssistantRules.GUIDE_SUGGESTIONS);
         if (scope.owner() == null) return new Availability(false, scope.reason(), null, List.of());
         String mode = assistant.availableFor(scope.owner()) ? "AI" : "RULE_BASED";
         return new Availability(true, null, mode, suggestions(principal.activeRole()));
@@ -80,24 +87,47 @@ public class AssistantServiceImpl implements AssistantService {
     @Override
     public ChatAnswer chat(AuthenticatedUser principal, String key, ChatRequest request) {
         Scope scope = scope(principal, request.propertyId());
+        if (guideOnly(principal, scope)) return new ChatAnswer("ANSWERED", "GUIDE_ANSWERED",
+                AssistantRules.tenantWithoutRental(request.message()), "GUIDE");
         if (scope.owner() == null) throw new AuthException(HttpStatus.BAD_REQUEST, scope.reason(), message(scope.reason()));
         boolean tenant = principal.activeRole() == RoleCode.TENANT;
         AssistantRules.TenantData tenantData = tenant ? tenantData(principal) : null;
         AssistantRules.ManagementData managementData = tenant ? null : managementData(principal, request.propertyId());
-        String rules = tenant ? AssistantRules.tenant(tenantData, request.message())
-                : AssistantRules.management(managementData, request.message());
+        Long contractId = tenant && tenantData.home().contract() != null ? tenantData.home().contract().id() : null;
+        Long toolProperty = tenant ? null : request.propertyId();
+        // Trả lời theo quy tắc: câu cần dữ liệu sâu (kỳ cũ, lịch sử) dùng chung công cụ tra cứu của AI, còn lại dùng mẫu câu.
+        java.util.function.Supplier<String> rules = () -> {
+            String deep = tools.ruleAnswer(principal, toolProperty, contractId, request.message());
+            if (deep != null) return deep;
+            return tenant ? AssistantRules.tenant(tenantData, request.message())
+                    : AssistantRules.management(managementData, request.message());
+        };
         if (!assistant.availableFor(scope.owner()))
-            return new ChatAnswer("ANSWERED", "RULE_BASED_ANSWERED", rules, "RULE_BASED");
+            return new ChatAnswer("ANSWERED", "RULE_BASED_ANSWERED", rules.get(), "RULE_BASED");
         String context = tenant ? tenantContext(tenantData) : managementContext(managementData);
         var history = request.history() == null ? List.<AssistantAi.Turn>of()
                 : request.history().stream().filter(Objects::nonNull)
                 .map(t -> new AssistantAi.Turn(t.role(), t.text())).toList();
-        var answer = assistant.ask(scope.owner(), principal.id(), key, audience(principal.activeRole()), context,
-                history, request.message());
+        // Function calling: mô hình tự gọi công cụ tra cứu khi ảnh chụp dữ liệu chưa đủ (kỳ cũ, danh sách đầy đủ…).
+        // Phạm vi công cụ khóa theo phiên: người thuê = hợp đồng hiện tại của chính họ, quản lý = nhà trọ đang chọn.
+        AssistantAi.Answer answer;
+        try {
+            answer = assistant.ask(scope.owner(), principal.id(), key, audience(principal.activeRole()), context,
+                    history, request.message(), tools.specs(principal.activeRole()),
+                    tools.executor(principal, toolProperty, contractId));
+        } catch (AuthException limited) {
+            // Hết hạn mức AI ngày/tháng: vẫn trả lời bằng quy tắc. Lỗi khác (câu hỏi chứa SĐT/email…) vẫn báo người dùng.
+            if (!LIMIT_CODES.contains(limited.code())) throw limited;
+            answer = new AssistantAi.Answer("ERROR", limited.code(), null, null);
+        }
         if ("ANSWERED".equals(answer.status()))
             return new ChatAnswer(answer.status(), answer.resultCode(), answer.answer(), answer.via());
         // AI lỗi/hết lượt: vẫn trả lời bằng quy tắc, giữ mã lỗi AI để giao diện ghi chú.
-        return new ChatAnswer("ANSWERED", "RULE_BASED_FALLBACK:" + answer.resultCode(), rules, "RULE_BASED");
+        return new ChatAnswer("ANSWERED", "RULE_BASED_FALLBACK:" + answer.resultCode(), rules.get(), "RULE_BASED");
+    }
+
+    private static boolean guideOnly(AuthenticatedUser principal, Scope scope) {
+        return principal.activeRole() == RoleCode.TENANT && "NO_ACTIVE_RENTAL".equals(scope.reason());
     }
 
     Scope scope(AuthenticatedUser principal, Long propertyId) {

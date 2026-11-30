@@ -21,7 +21,11 @@ import com.thangit.boardinghouse.service.integration.AssistantAi;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import com.thangit.boardinghouse.repository.AssistantToolRepository;
+import com.thangit.boardinghouse.repository.DashboardRepository;
+import com.thangit.boardinghouse.service.integration.AiOperations;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Phạm vi dữ liệu của trợ lý: người thuê chỉ thấy phòng mình, quản lý không có quyền tài chính không thấy tiền. */
 class AssistantServiceImplTest {
@@ -29,7 +33,10 @@ class AssistantServiceImplTest {
     final DashboardService dashboard = mock(DashboardService.class);
     final AssistantRepository repo = mock(AssistantRepository.class);
     final AssistantAi ai = mock(AssistantAi.class);
-    final AssistantServiceImpl service = new AssistantServiceImpl(home, dashboard, repo, ai);
+    final AssistantToolRepository toolRepo = mock(AssistantToolRepository.class);
+    final DashboardRepository dashboardRepo = mock(DashboardRepository.class);
+    final AssistantTools tools = new AssistantTools(toolRepo, repo, dashboardRepo);
+    final AssistantServiceImpl service = new AssistantServiceImpl(home, dashboard, repo, ai, tools);
 
     static AuthenticatedUser user(long id, RoleCode role) {
         return new AuthenticatedUser(id, "x@example.com", role);
@@ -79,14 +86,38 @@ class AssistantServiceImplTest {
     }
 
     @Test
-    void tenantWithoutRentalCannotChat() {
+    void tenantWithoutRentalGetsUsageGuideOnly() {
         var t = tenantHome();
         when(home.getHome(any())).thenReturn(
                 new TenantHomeResponse(t.user(), null, null, null, null, List.of(), List.of(), List.of()));
-        assertThat(service.availability(user(5, RoleCode.TENANT), null).reason()).isEqualTo("NO_ACTIVE_RENTAL");
-        assertThatThrownBy(() -> service.chat(user(5, RoleCode.TENANT), "key-12345678", new ChatRequest("Hỏi", null, null)))
-                .isInstanceOf(AuthException.class).hasMessageContaining("chưa có phòng");
+        var availability = service.availability(user(5, RoleCode.TENANT), null);
+        assertThat(availability.available()).isTrue();
+        assertThat(availability.reason()).isEqualTo("NO_ACTIVE_RENTAL");
+        assertThat(availability.mode()).isEqualTo("GUIDE");
+        assertThat(availability.suggestions()).isEqualTo(AssistantRules.GUIDE_SUGGESTIONS);
+        var answer = service.chat(user(5, RoleCode.TENANT), "key-12345678", new ChatRequest("Cách thanh toán hóa đơn?", null, null));
+        assertThat(answer.via()).isEqualTo("GUIDE");
+        assertThat(answer.resultCode()).isEqualTo("GUIDE_ANSWERED");
+        assertThat(answer.answer()).contains("mục Hóa đơn");
+        assertThat(service.chat(user(5, RoleCode.TENANT), "key-12345679", new ChatRequest("Tháng này trả bao nhiêu?", null, null))
+                .answer()).contains("chưa gắn với phòng đang thuê");
+        // Không đọc bảng giá/hợp đồng, không gửi gì cho AI.
         verifyNoInteractions(ai);
+        verifyNoInteractions(repo);
+    }
+
+    @Test
+    void usageGuideAnswersHowToQuestionsButNotDataQuestions() {
+        assertThat(AssistantRules.guide("lam sao gui yeu cau sua chua")).contains("Tạo yêu cầu", "114");
+        assertThat(AssistantRules.guide("Quên mật khẩu thì làm sao?")).contains("Quên mật khẩu");
+        assertThat(AssistantRules.guide("Làm sao để được gán phòng trên app?")).contains("email");
+        assertThat(AssistantRules.guide("Khai báo tạm trú ở đâu")).contains("Người ở cùng");
+        assertThat(AssistantRules.guide("hello")).isNull();
+        var d = tenantData();
+        // Có phòng: hỏi "cách" thì hướng dẫn; hỏi số liệu vẫn trả số liệu.
+        assertThat(AssistantRules.tenant(d, "Cách thanh toán hóa đơn?")).contains("chọn phương thức");
+        assertThat(AssistantRules.tenant(d, "Giá điện nước và dịch vụ ở đây thế nào?")).contains("3.500.000đ/tháng");
+        assertThat(AssistantRules.tenant(d, "Tháng này mình phải trả bao nhiêu?")).contains("Còn phải trả");
     }
 
     @Test
@@ -187,7 +218,7 @@ class AssistantServiceImplTest {
         var answer = service.chat(user(5, RoleCode.TENANT), "key-12345678", new ChatRequest("Hóa đơn tháng này?", null, null));
         assertThat(answer.via()).isEqualTo("RULE_BASED");
         assertThat(answer.answer()).contains("4.150.000đ");
-        verify(ai, never()).ask(anyLong(), anyLong(), anyString(), anyString(), anyString(), any(), anyString());
+        verify(ai, never()).ask(anyLong(), anyLong(), anyString(), anyString(), anyString(), any(), anyString(), any(), any());
         assertThat(service.availability(user(5, RoleCode.TENANT), null).mode()).isEqualTo("RULE_BASED");
     }
 
@@ -196,11 +227,48 @@ class AssistantServiceImplTest {
         when(home.getHome(any())).thenReturn(tenantHome());
         when(repo.ownerOfRoom(101L)).thenReturn(7L);
         when(ai.availableFor(7L)).thenReturn(true);
-        when(ai.ask(eq(7L), eq(5L), anyString(), anyString(), anyString(), any(), anyString()))
+        when(ai.ask(eq(7L), eq(5L), anyString(), anyString(), anyString(), any(), anyString(), any(), any()))
                 .thenReturn(new AssistantAi.Answer("ERROR", "AI_QUOTA_EXCEEDED", null, null));
         var answer = service.chat(user(5, RoleCode.TENANT), "key-12345678", new ChatRequest("Hợp đồng còn bao lâu?", null, null));
         assertThat(answer.status()).isEqualTo("ANSWERED");
         assertThat(answer.resultCode()).isEqualTo("RULE_BASED_FALLBACK:AI_QUOTA_EXCEEDED");
         assertThat(answer.answer()).contains("còn 32 ngày");
+    }
+
+    @Test
+    void aiLimitReachedFallsBackToRulesButPersonalDataIsStillRejected() {
+        when(home.getHome(any())).thenReturn(tenantHome());
+        when(repo.ownerOfRoom(101L)).thenReturn(7L);
+        when(ai.availableFor(7L)).thenReturn(true);
+        when(ai.ask(eq(7L), eq(5L), anyString(), anyString(), anyString(), any(), anyString(), any(), any()))
+                .thenThrow(new AuthException(org.springframework.http.HttpStatus.BAD_REQUEST, "AI_MONTHLY_LIMIT_REACHED", "x"));
+        var answer = service.chat(user(5, RoleCode.TENANT), "key-12345678", new ChatRequest("Hợp đồng còn bao lâu?", null, null));
+        assertThat(answer.resultCode()).isEqualTo("RULE_BASED_FALLBACK:AI_MONTHLY_LIMIT_REACHED");
+        assertThat(answer.answer()).contains("còn 32 ngày");
+
+        when(ai.ask(eq(7L), eq(5L), anyString(), anyString(), anyString(), any(), anyString(), any(), any()))
+                .thenThrow(new AuthException(org.springframework.http.HttpStatus.BAD_REQUEST, "AI_EXPLICIT_NON_PERSONAL_INPUT_REQUIRED", "x"));
+        assertThatThrownBy(() -> service.chat(user(5, RoleCode.TENANT), "key-12345679", new ChatRequest("Hỏi", null, null)))
+                .isInstanceOf(AuthException.class);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aiToolsAreLockedToTheTenantsOwnContract() {
+        when(home.getHome(any())).thenReturn(tenantHome());
+        when(repo.ownerOfRoom(101L)).thenReturn(7L);
+        when(ai.availableFor(7L)).thenReturn(true);
+        var executor = org.mockito.ArgumentCaptor.forClass(java.util.function.Function.class);
+        var specs = org.mockito.ArgumentCaptor.forClass(List.class);
+        when(ai.ask(eq(7L), eq(5L), anyString(), anyString(), anyString(), any(), anyString(), specs.capture(), executor.capture()))
+                .thenReturn(new AssistantAi.Answer("ANSWERED", "AI_ASSISTANT_ANSWERED", "ok", "GEMINI:m"));
+        service.chat(user(5, RoleCode.TENANT), "key-12345678", new ChatRequest("Hóa đơn tháng 6?", null, 99L));
+        assertThat(specs.getValue()).isEqualTo(AssistantTools.TENANT);
+        // Mô hình cố gửi thêm tham số lạ: phạm vi vẫn là hợp đồng 1 của người thuê, không phải dữ liệu khác.
+        var args = JsonMapper.builder().build().readTree("{\"ky\":\"06/2026\",\"contract_id\":2,\"tenant_id\":9}");
+        when(toolRepo.tenantInvoices(eq(1L), any(), anyInt())).thenReturn(List.of());
+        String result = (String) executor.getValue().apply(new AiOperations.ToolCall("tra_hoa_don", args));
+        assertThat(result).contains("Không có hóa đơn kỳ 06/2026");
+        verify(toolRepo).tenantInvoices(1L, LocalDate.of(2026, 6, 1), 3);
     }
 }

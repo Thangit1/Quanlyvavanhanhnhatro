@@ -61,14 +61,31 @@ Nút tròn hình robot ở góc phải dưới, có trên **mọi trang** của 
 | Theo quy tắc | Chưa bật ô **Trợ lý AI hỏi đáp** trong cấu hình AI | "Trả lời theo quy tắc · chỉ đọc…" |
 | AI | Đã bật ô đó + có API key | "AI (Gemini, dự phòng OpenRouter) · chỉ đọc" |
 
-AI lỗi/hết lượt → tự trả lời theo quy tắc, dưới câu trả lời ghi "AI tạm thời không phản hồi…".
+| Hướng dẫn sử dụng | Người thuê **chưa có phòng** đang thuê | "Hướng dẫn sử dụng · bạn chưa có phòng đang thuê" |
+
+AI lỗi/hết lượt → tự trả lời theo quy tắc, dưới câu trả lời ghi "AI tạm thời không phản hồi…" (hết hạn mức ngày/tháng: "Đã hết lượt AI…").
+
+**Function calling (chế độ AI):** ngoài ảnh chụp dữ liệu nạp sẵn, mô hình được gọi các công cụ chỉ đọc khi cần dữ liệu cũ hoặc đầy đủ hơn.
+Phạm vi do backend khóa theo phiên (người thuê = hợp đồng của mình; quản lý không có quyền tài chính không xem được tiền); mỗi câu tối đa 3 vòng gọi.
+
+| Vai trò | Công cụ |
+| --- | --- |
+| Người thuê | `tra_hoa_don(ky)`, `lich_su_dien_nuoc(so_ky)`, `lich_su_thanh_toan(so_giao_dich)` |
+| Chủ nhà / quản lý | `danh_sach_phong(trang_thai)`, `hoa_don_theo_ky(ky)`, `cong_no()`, `doanh_thu_theo_thang(so_thang)`, `yeu_cau_sua_chua(chi_dang_mo)` |
+
+Kiểm chứng mô hình đã gọi công cụ: log backend có dòng `Assistant tool <tên> role=<vai trò>` (không ghi tham số/kết quả).
+Câu thử: người thuê "Lịch sử thanh toán của mình?", "Liệt kê chỉ số điện nước các kỳ gần đây"; chủ nhà "Doanh thu 6 tháng gần nhất?", "Yêu cầu sửa chữa nào chưa xong?".
+Chế độ quy tắc (chưa bật AI hoặc hết lượt) dùng chung các công cụ này cho câu hỏi về kỳ cũ/lịch sử, ví dụ "Hóa đơn tháng 10/2026?", "Tiền điện nước 3 tháng gần đây", "Doanh thu 6 tháng gần nhất?", "Danh sách yêu cầu sửa chữa chưa xong".
+Hạn mức AI tháng (mặc định 100, tính chung mọi tính năng AI) chỉ là bộ đếm trong app, nâng lên không mất tiền; key Gemini không bật billing thì không bao giờ bị tính phí.
+Model miễn phí trên OpenRouter không hỗ trợ công cụ → tự trả lời không dùng công cụ. Mỗi vòng gọi công cụ tốn thêm 1 lượt gọi API Gemini.
 
 1. Người thuê: bấm gợi ý "Tháng này mình phải trả bao nhiêu?" → 4.150.000đ, quá hạn; "Vì sao tiền điện tháng này cao?" → 405 kWh × 3.800đ, so với 95 kWh kỳ trước.
 2. Người thuê hỏi "Phòng P102 đang nợ bao nhiêu?" → **từ chối**, chỉ xem được phòng P101.
 3. Chủ nhà: "Hiện còn những phòng nào trống, giá bao nhiêu?" → P102 3.200.000đ, P103 3.800.000đ; "Phòng nào đang nợ tiền?" → P101 4.150.000đ (không nêu tên người thuê).
 4. Quản lý **không** có quyền Xem tài chính hỏi "Doanh thu tháng này?" → báo không có quyền, không có số tiền.
 5. Kế toán, kỹ thuật viên: không thấy nút trợ lý; API trả 403.
-6. Script: `$env:SMOKE_DEMO_PASSWORD=Password@123; node scripts/smoke-assistant.mjs` (chế độ AI tốn ~10 lượt).
+6. Người thuê chưa có phòng: hỏi "Cách thanh toán hóa đơn?" → hướng dẫn mục Hóa đơn; hỏi "Tháng này trả bao nhiêu?" → báo chưa gắn phòng. Không gọi AI.
+7. Script: `$env:SMOKE_DEMO_PASSWORD=Password@123; node scripts/smoke-assistant.mjs` (chế độ AI tốn ~10 lượt).
 
 ## Ghi chú
 - `admin@smarthome.vn` **không đăng nhập được**: hệ thống không có vai trò quản trị đăng nhập.

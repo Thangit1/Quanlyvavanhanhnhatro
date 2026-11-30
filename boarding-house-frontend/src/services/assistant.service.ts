@@ -7,7 +7,8 @@ export type AssistantAvailability = {
   /** AI_FEATURE_DISABLED | NO_ACTIVE_RENTAL | AI_PROPERTY_REQUIRED | NO_PROPERTY */
   reason: string | null;
   /** AI: Gemini (dự phòng OpenRouter, lỗi thì lùi về quy tắc) · RULE_BASED: trả lời theo quy tắc. */
-  mode: "AI" | "RULE_BASED" | null;
+  /** GUIDE: người thuê chưa có phòng, chỉ hỏi được cách dùng app. */
+  mode: "AI" | "RULE_BASED" | "GUIDE" | null;
   suggestions: string[];
 };
 
