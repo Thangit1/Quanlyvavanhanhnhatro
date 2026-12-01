@@ -1,5 +1,10 @@
 # Kế hoạch: Công cụ kiểm tra API tích hợp (Email · Thanh toán · AI)
 
+## Seed demo tích hợp theo chủ nhà chunha
+- [x] Tạo file seed idempotent gắn dữ liệu về `chunha@smarthome.local` — `database/seed-chunha-integrations.sql` — Có 3 tenant test, 1 hợp đồng active, hóa đơn chưa thanh toán, hai kỳ điện nước, yêu cầu sửa chữa urgent; không sửa `integration_configs`/credentials.
+- [x] Rà điều kiện schema và cách chạy — đầu file SQL — Chọn owner và phòng trống thuộc đúng owner; chỉ dùng dữ liệu giả và stable email/code.
+- [x] Kiểm chứng trên DB local — chạy seed hai lần thành công — cùng contract/invoice/maintenance codes, ba tài khoản không bị nhân đôi.
+
 > Tác vụ lớn (≥ 3 bước) theo quy trình 1000 Giờ. Đánh dấu `[x]` ngay khi xong mỗi bước, kèm bằng chứng.
 > Bắt đầu: 2026-11-28.
 
