@@ -28,6 +28,7 @@ let socket,
 const pending = new Map(),
   cases = [],
   requests = [],
+  dialogs = [],
   exceptions = [];
 let role = "OWNER",
   mode = "normal";
@@ -99,7 +100,7 @@ const makeRow = (id, room, oldE, oldW) => ({
 const utilityRows = [makeRow(501, 101, 1250, 250), makeRow(502, 102, 100, 10)];
 function api(request) {
   const u = new URL(request.url),
-    route = u.pathname.replace(/^\/api/, "");
+    route = u.pathname.replace(/^\/api(?:\/backend)?/, "");
   if (request.method === "OPTIONS") return [204, null];
   if (route === "/admin/properties/options")
     return [
@@ -249,7 +250,7 @@ function api(request) {
 }
 function fallbackApi(request) {
   const u = new URL(request.url),
-    route = u.pathname.replace(/^\/api/, "");
+    route = u.pathname.replace(/^\/api(?:\/backend)?/, "");
   requests.push({ route, params: Object.fromEntries(u.searchParams) });
   if (request.method === "OPTIONS") return [204, null];
   const user = {
@@ -485,7 +486,8 @@ async function intercept(event) {
       { name: "Access-Control-Allow-Credentials", value: "true" },
       {
         name: "Access-Control-Allow-Headers",
-        value: "Authorization,Content-Type,Accept",
+        value:
+          "Authorization,Content-Type,Accept,X-Auth-Request,Idempotency-Key",
       },
       {
         name: "Access-Control-Allow-Methods",
@@ -534,21 +536,22 @@ async function intercept(event) {
           if (e.message !== "Invalid InterceptionId.")
             exceptions.push(e.message);
         });
-      else if (msg.method === "Page.javascriptDialogOpening")
+      else if (msg.method === "Page.javascriptDialogOpening") {
+        dialogs.push(msg.params.message);
         void command("Page.handleJavaScriptDialog", {
           accept: true,
           promptText: "Browser verification",
         });
-      else if (msg.method === "Runtime.exceptionThrown")
-        exceptions.push(msg.params.exceptionDetails.text);
+      } else if (msg.method === "Runtime.exceptionThrown")
+        exceptions.push(
+          msg.params.exceptionDetails.exception?.description ??
+            msg.params.exceptionDetails.text,
+        );
     });
     await command("Page.enable");
     await command("Runtime.enable");
     await command("Fetch.enable", {
-      patterns: [
-        { urlPattern: "*localhost:8080/api/*", requestStage: "Request" },
-        { urlPattern: "*127.0.0.1:8080/api/*", requestStage: "Request" },
-      ],
+      patterns: [{ urlPattern: "*/api/*", requestStage: "Request" }],
     });
     await command("Emulation.setDeviceMetricsOverride", {
       width: 1440,
@@ -584,6 +587,133 @@ async function intercept(event) {
       ),
     );
     cases.push("Previous readings come from backend, not zero defaults");
+    const photoScope = `document.querySelector('input[aria-label="Chứng từ phòng P101"]').closest('td')`;
+    async function pickPhoto(name, type, bytes) {
+      await evaluate(
+        `(()=>{const input=document.querySelector('input[aria-label="Chọn ảnh công tơ phòng P101"]');const files=new DataTransfer();files.items.add(new File([${bytes}],${js(name)},{type:${js(type)}}));input.files=files.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()`,
+      );
+    }
+    const png =
+      "Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII='),c=>c.charCodeAt(0))";
+    await pickPhoto("meter.png", "image/png", png);
+    await until(`${photoScope}.innerText.includes('meter.png')`);
+    assert.equal(
+      await evaluate(
+        "document.querySelector('input[aria-label=\"Chứng từ phòng P101\"]').value",
+      ),
+      "",
+    );
+    assert.equal(
+      await evaluate(
+        `${photoScope}.querySelector('input[type=checkbox]').checked`,
+      ),
+      false,
+    );
+    await click("Xem ảnh", photoScope);
+    await until("!!document.querySelector('dialog[open] img')");
+    await evaluate(
+      `document.querySelector('dialog[open] button[aria-label="Đóng ảnh"]').click()`,
+    );
+    await pickPhoto("meter-replacement.png", "image/png", png);
+    await until(`${photoScope}.innerText.includes('meter-replacement.png')`);
+    await pickPhoto(
+      "oversized.png",
+      "image/png",
+      "new Uint8Array(5*1024*1024+1)",
+    );
+    await until(`${photoScope}.innerText.includes('Ảnh vượt quá 5MB')`);
+    await pickPhoto("bad.svg", "image/svg+xml", "'<svg/>'");
+    await until(`${photoScope}.innerText.includes('Chỉ hỗ trợ ảnh')`);
+    await pickPhoto("broken.png", "image/png", "'not an image'");
+    await until(`${photoScope}.innerText.includes('Không đọc được ảnh')`);
+    assert.ok(
+      await evaluate(
+        `${photoScope}.innerText.includes('meter-replacement.png')`,
+      ),
+    );
+    await click("Xóa ảnh", photoScope);
+    await until(`!${photoScope}.querySelector('img')`);
+    assert.equal(
+      await evaluate(
+        "document.querySelector('input[aria-label=\"Chứng từ phòng P101\"]').value",
+      ),
+      "",
+    );
+    assert.equal(bulkRequests.length, 0);
+    cases.push(
+      "Local meter photo preview, full-size dialog, replacement/removal and invalid image checks do not set evidence or confirm/save readings",
+    );
+    await fill('input[aria-label="Chỉ số ELECTRICITY phòng P101"]', "1290");
+    await until(
+      `!!${photoScope}.querySelector('aside[aria-label="Cảnh báo tiêu thụ điện nước"]')`,
+    );
+    const warningText = await evaluate(
+      `${photoScope}.querySelector('aside').innerText`,
+    );
+    for (const text of [
+      "10 kWh",
+      "40 kWh",
+      "+300%",
+      "4 lần",
+      "trên 30 kWh",
+      "hướng dẫn theo quy tắc",
+    ])
+      assert.ok(warningText.includes(text), text);
+    cases.push(
+      "Rule warning displays previous/current consumption, percentage increase, configured threshold and guidance",
+    );
+    await click("Kiểm tra dữ liệu");
+    await until(
+      `${photoScope}.innerText.includes('Nước: Chưa nhập chỉ số mới')`,
+    );
+    assert.ok(
+      await evaluate(`${photoScope}.innerText.includes('Chứng từ: Thiếu')`),
+    );
+    assert.ok(
+      await evaluate(
+        "Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()==='Chốt chỉ số hợp lệ').disabled",
+      ),
+    );
+    await fill('input[aria-label="Chứng từ phòng P101"]', "PHOTO-VALIDATION");
+    await fill(
+      'input[aria-label="Lý do phòng P101"]',
+      "Đối chiếu cả hai loại chỉ số",
+    );
+    await evaluate(
+      `${photoScope}.querySelector('input[type=checkbox]').click()`,
+    );
+    assert.ok(
+      await evaluate(
+        `${photoScope}.innerText.includes('Nước: Chưa nhập chỉ số mới')`,
+      ),
+    );
+    await click("Chuyển sang Nước để kiểm tra", photoScope);
+    await fill('input[aria-label="Chỉ số WATER phòng P101"]', "260");
+    await until(
+      `${photoScope}.innerText.includes('Cần tích rà soát cảnh báo')`,
+    );
+    await evaluate(
+      `${photoScope}.querySelector('input[type=checkbox]').click()`,
+    );
+    await until(
+      "document.body.innerText.includes('1 dòng hợp lệ / 1 dòng đã nhập')",
+    );
+    await click("Lưu nháp trên thiết bị");
+    await fill(
+      'input[aria-label="Lý do phòng P101"]',
+      "Changed after local save",
+    );
+    await click("Nạp nháp");
+    await until(
+      "document.querySelector('input[aria-label=\"Lý do phòng P101\"]').value==='Đối chiếu cả hai loại chỉ số'",
+    );
+    assert.ok(dialogs.some((text) => text.includes("Nạp nháp đã lưu")));
+    await evaluate(
+      "(()=>{const s=document.querySelector('select[aria-label=\"Loại chỉ số\"]');s.value='ELECTRICITY';s.dispatchEvent(new Event('change',{bubbles:true}));})()",
+    );
+    cases.push(
+      "Hidden water errors, evidence fields, warning review, valid count and local draft restoration agree without bypassing validation",
+    );
     await fill('input[aria-label="Chỉ số ELECTRICITY phòng P101"]', "1200");
     await until("document.body.innerText.includes('Chỉ số mới nhỏ hơn')");
     cases.push("Decreasing ordinary reading is explained inline");
@@ -616,9 +746,15 @@ async function intercept(event) {
       "260",
     );
     cases.push("Unsaved readings survive tab changes");
+    const beforeReloadDialogs = dialogs.length;
     await command("Page.reload");
     await until("document.body.innerText.includes('Phòng cần ghi điện')");
     await click("Ghi chỉ số");
+    assert.equal(
+      dialogs.length,
+      beforeReloadDialogs,
+      "Locally saved drafts must not trigger an unsaved-page prompt",
+    );
     await click("Nạp nháp");
     await until("document.body.innerText.includes('Đã nạp nháp')");
     cases.push("Explicit device draft reload retains captured versions");
@@ -639,6 +775,9 @@ async function intercept(event) {
       [502],
     );
     cases.push("Retry sends failed rows only, not successful rooms");
+    await until(
+      "document.body.innerText.includes('0 dòng hợp lệ / 0 dòng đã nhập')",
+    );
     await fill('input[aria-label="Chỉ số ELECTRICITY phòng P101"]', "1270");
     await fill('input[aria-label="Chứng từ phòng P101"]', "PHOTO-RETRY");
     await fill('input[aria-label="Lý do phòng P101"]', "Đối chiếu lại");
@@ -714,6 +853,10 @@ async function intercept(event) {
       ),
     );
     cases.push("Accountant has a read-only workspace");
+    assert.ok(
+      await evaluate("!document.querySelector('main input[type=file]')"),
+    );
+    assert.ok(!requests.some((r) => r.route?.endsWith("/ai-explanation")));
     assert.deepEqual(exceptions, []);
     console.log(
       JSON.stringify({ passed: cases.length, cases, exceptions }, null, 2),

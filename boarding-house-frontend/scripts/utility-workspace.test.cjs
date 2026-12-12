@@ -13,6 +13,182 @@ new Function(
   }).outputText,
 )(require, loaded.exports, loaded);
 const { readingEstimate: estimate } = loaded.exports;
+
+const meteredRow = {
+  id: 501,
+  code: "HD-TEST",
+  room_id: 101,
+  room_code: "P101",
+  tenant_name: null,
+  canWrite: true,
+  policies: ["ELECTRICITY", "WATER"].map((code) => ({
+    code,
+    calculation_method: "METER",
+    effectivePrice: code === "ELECTRICITY" ? 3800 : 20000,
+    unit: code === "ELECTRICITY" ? "kWh" : "m³",
+  })),
+  detail: {
+    reading: null,
+    previous: { ELECTRICITY: 1500, WATER: 10 },
+    meters: ["ELECTRICITY", "WATER"].map((meter_type) => ({
+      meter_type,
+      status: "ACTIVE",
+    })),
+    revisions: [],
+    rateHistory: [],
+    services: [],
+    rates: [],
+  },
+};
+const validDraft = {
+  version: 0,
+  electricity: "1800",
+  water: "20",
+  reference: "PHOTO-TEST",
+  reason: "Đối chiếu thực tế",
+  confirmWarnings: true,
+};
+function validate(draft, row = meteredRow, warnings = []) {
+  return loaded.exports.utilityDraftIssues(
+    row,
+    draft,
+    {
+      ELECTRICITY: estimate(1500, draft.electricity, 3800),
+      WATER: estimate(10, draft.water, 20000),
+    },
+    warnings,
+  );
+}
+
+test("P101 electricity calculates correctly but a hidden required water reading must be reported", () => {
+  assert.deepEqual(estimate(1500, "1800", 3800), {
+    consumption: 300,
+    amount: 1140000,
+  });
+  const errors = validate({ ...validDraft, water: "" });
+  assert.ok(
+    errors.some(
+      (e) => e.field === "water" && e.message.includes("Chưa nhập chỉ số mới"),
+    ),
+  );
+  assert.ok(!errors.some((e) => e.field === "electricity"));
+  assert.deepEqual(validate(validDraft), []);
+});
+
+test("only actual metered policies require a reading; fixed water must not block electricity", () => {
+  const row = {
+    ...meteredRow,
+    policies: meteredRow.policies.map((p) =>
+      p.code === "WATER" ? { ...p, calculation_method: "FIXED" } : p,
+    ),
+  };
+  assert.deepEqual(validate({ ...validDraft, water: "" }, row), []);
+  assert.ok(
+    validate({ ...validDraft, electricity: "" }).some(
+      (e) => e.field === "electricity",
+    ),
+  );
+});
+
+test("warning review, evidence, reason, permissions and captured version remain mandatory", () => {
+  assert.ok(
+    validate({ ...validDraft, confirmWarnings: false }, meteredRow, [
+      "Nước: không phát sinh sử dụng",
+    ]).some((e) => e.field === "confirmWarnings"),
+  );
+  for (const [field, value] of [
+    ["reference", ""],
+    ["reason", " "],
+    ["reference", "x".repeat(501)],
+    ["reason", "x".repeat(1001)],
+    ["version", -1],
+  ]) {
+    assert.ok(
+      validate({ ...validDraft, [field]: value }).some(
+        (e) => e.field === field,
+      ),
+    );
+  }
+  assert.ok(
+    validate(validDraft, { ...meteredRow, canWrite: false }).some(
+      (e) => e.field === "source",
+    ),
+  );
+  assert.ok(
+    validate(validDraft, { ...meteredRow, locked: true }).some(
+      (e) => e.field === "source",
+    ),
+  );
+  assert.ok(
+    validate(validDraft, {
+      ...meteredRow,
+      detail: { ...meteredRow.detail, reading: { version: 1 } },
+    }).some((e) => e.field === "version"),
+  );
+});
+
+test("API defaults retain saved evidence but never acknowledge new warnings automatically", () => {
+  const draft = loaded.exports.utilityDraftFor({
+    ...meteredRow,
+    detail: {
+      ...meteredRow.detail,
+      reading: {
+        version: 2,
+        electricity_current: 1800,
+        water_current: 20,
+        evidence_reference: "SAVED",
+        verification_reason: "Checked",
+      },
+    },
+  });
+  assert.equal(draft.reference, "SAVED");
+  assert.equal(draft.reason, "Checked");
+  assert.equal(draft.version, 2);
+  assert.equal(draft.confirmWarnings, false);
+});
+
+test("usage comparison distinguishes a multiplier from a percentage increase", () => {
+  assert.deepEqual(loaded.exports.utilityUsageComparison(100, 400, 3), {
+    previous: 100,
+    current: 400,
+    multiplier: 3,
+    ratio: 4,
+    changePercent: 300,
+    threshold: 300,
+  });
+  assert.equal(
+    loaded.exports.utilityUsageComparison("20", "70", "2.5").threshold,
+    50,
+  );
+});
+
+test("missing and zero previous consumption never produce a false percentage", () => {
+  for (const before of [null, undefined, "", "invalid", 0]) {
+    const result = loaded.exports.utilityUsageComparison(before, 0, 3);
+    assert.equal(result.changePercent, null);
+    assert.equal(result.ratio, null);
+    assert.equal(result.threshold, null);
+  }
+  assert.equal(
+    loaded.exports.utilityUsageComparison(20, 0, 3).changePercent,
+    -100,
+  );
+});
+
+test("comparison has no invented threshold and rejects invalid values", () => {
+  for (const multiplier of [null, undefined, "", 0, 1, Infinity]) {
+    assert.equal(
+      loaded.exports.utilityUsageComparison(100, 400, multiplier).threshold,
+      null,
+    );
+  }
+  for (const value of [NaN, Infinity, -1, "bad"]) {
+    assert.equal(
+      loaded.exports.utilityUsageComparison(100, value, 3).current,
+      null,
+    );
+  }
+});
 test("missing previous is not silently zero", () => {
   for (const p of [null, undefined, "", "Thiếu kỳ trước"])
     assert.ok(estimate(p, "20", 3000).error);

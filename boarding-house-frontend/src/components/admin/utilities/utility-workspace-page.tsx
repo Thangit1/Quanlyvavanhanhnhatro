@@ -22,12 +22,21 @@ import {
   type UtilityDraft,
   type UtilityRow,
   type UtilityResult,
+  type UtilityWorkspace,
 } from "@/services/utility-workspace.service";
 import { adminInvoiceService } from "@/services/admin-invoice.service";
 import type { BulkPreview } from "@/types/admin-invoice";
-import { readingEstimate, validUtilityDrafts } from "@/lib/utility-workspace";
+import {
+  readingEstimate,
+  validUtilityDrafts,
+  utilityDraftFor,
+  utilityDraftIssues,
+} from "@/lib/utility-workspace";
+import { businessQueryKey } from "@/lib/business-query-key";
 import { useUtilityAiAvailability } from "@/hooks/use-utility-anomaly-ai";
 import { UtilityAiExplanation } from "./utility-ai-explanation";
+import { UtilityUsageWarning } from "./utility-usage-warning";
+import { UtilityMeterPhoto } from "./utility-meter-photo";
 import { apiErrorMessage } from "@/lib/api-error";
 import { formatCurrency, formatDate } from "@/lib/format";
 
@@ -219,6 +228,7 @@ export function UtilityWorkspacePage() {
             )
             .map((item) => (
               <button
+                type="button"
                 key={item}
                 onClick={() => setTab(item)}
                 className={`whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold ${item === tab ? "bg-primary hover:bg-primary-hover text-white" : "text-secondary-foreground"}`}
@@ -260,6 +270,9 @@ function Workspace({
   const client = useQueryClient();
   const lock = useRef(false);
   const [drafts, setDrafts] = useState<Record<number, UtilityDraft>>({});
+  const [savedDraftSnapshot, setSavedDraftSnapshot] = useState<string | null>(
+    null,
+  );
   const [results, setResults] = useState<UtilityResult[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -287,10 +300,13 @@ function Workspace({
   const aiAvailability = useUtilityAiAvailability(propertyId, portal);
   const storageKey = `utility-draft:${user?.id}:${user?.activeRole}:${propertyId}:${period}`;
   const dirty = Object.keys(drafts).length > 0;
-  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
+  const draftSnapshot = JSON.stringify(drafts);
+  const unsaved = dirty && draftSnapshot !== savedDraftSnapshot;
+  useEffect(() => onDirtyChange(unsaved), [unsaved, onDirtyChange]);
+  useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
   useEffect(() => {
     const guard = (e: BeforeUnloadEvent) => {
-      if (dirty) {
+      if (unsaved) {
         e.preventDefault();
         e.returnValue = "";
       }
@@ -301,13 +317,18 @@ function Workspace({
         "a[href]",
       ) as HTMLAnchorElement | null;
       if (
-        dirty &&
+        unsaved &&
+        !event.defaultPrevented &&
+        event.button === 0 &&
+        !event.altKey &&
+        !event.shiftKey &&
         link &&
         link.origin === location.origin &&
-        link.pathname !== location.pathname &&
+        (link.pathname !== location.pathname ||
+          link.search !== location.search) &&
         !event.ctrlKey &&
         !event.metaKey &&
-        link.target !== "_blank" &&
+        (!link.target || link.target === "_self") &&
         !window.confirm("Chỉ số đang nhập chưa lưu. Rời trang?")
       ) {
         event.preventDefault();
@@ -319,21 +340,21 @@ function Workspace({
       window.removeEventListener("beforeunload", guard);
       document.removeEventListener("click", linkGuard, true);
     };
-  }, [dirty]);
+  }, [unsaved]);
   const rows = query.data?.rows ?? [];
   const draftFor = (row: UtilityRow): UtilityDraft =>
-    drafts[row.id] ?? {
-      version: Number(row.detail?.reading?.version ?? 0),
-      electricity: String(row.detail?.reading?.electricity_current ?? ""),
-      water: String(row.detail?.reading?.water_current ?? ""),
-      reference: "",
-      reason: "",
-      confirmWarnings: false,
-    };
+    drafts[row.id] ?? utilityDraftFor(row);
   const update = (row: UtilityRow, patch: Partial<UtilityDraft>) => {
+    if (lock.current || !row.canWrite || row.locked) return;
     setDrafts((previous) => ({
       ...previous,
-      [row.id]: { ...(previous[row.id] ?? draftFor(row)), ...patch },
+      [row.id]: {
+        ...(previous[row.id] ?? utilityDraftFor(row)),
+        ...(patch.electricity !== undefined || patch.water !== undefined
+          ? { confirmWarnings: false }
+          : {}),
+        ...patch,
+      },
     }));
     setResults((previous) => previous.filter((r) => r.contractId !== row.id));
     setPreview([]);
@@ -358,12 +379,17 @@ function Workspace({
   };
   const issues = (row: UtilityRow) => {
     const d = draftFor(row);
-    return [
-      row.error,
-      ...["ELECTRICITY", "WATER"].map((code) => estimate(row, code)?.error),
-      !d.reference.trim() ? "Thiếu mã chứng từ/ảnh đối chiếu" : null,
-      !d.reason.trim() ? "Thiếu lý do xác nhận" : null,
-    ].filter(Boolean);
+    return utilityDraftIssues(
+      row,
+      d,
+      {
+        ELECTRICITY: estimate(row, "ELECTRICITY"),
+        WATER: estimate(row, "WATER"),
+      },
+      ["ELECTRICITY", "WATER"]
+        .map((code) => warning(row, code))
+        .filter(Boolean),
+    );
   };
   const edited = rows.filter((row) => drafts[row.id]);
   const save = async () => {
@@ -373,7 +399,7 @@ function Workspace({
     setError("");
     setNotice("");
     try {
-      const pending = edited.filter((r) => r.canWrite && !issues(r).length);
+      const pending = edited.filter((r) => !issues(r).length);
       if (!pending.length) throw new Error("Chưa có dòng nhập hợp lệ để chốt.");
       if (pending.length > 50)
         throw new Error("Mỗi lần chốt tối đa 50 hợp đồng.");
@@ -386,8 +412,19 @@ function Workspace({
               period: `${period}-01`,
               version: d.version,
               electricity:
-                d.electricity === "" ? undefined : Number(d.electricity),
-              water: d.water === "" ? undefined : Number(d.water),
+                row.policies?.some(
+                  (p) =>
+                    p.code === "ELECTRICITY" &&
+                    p.calculation_method === "METER",
+                ) && d.electricity !== ""
+                  ? Number(d.electricity)
+                  : undefined,
+              water:
+                row.policies?.some(
+                  (p) => p.code === "WATER" && p.calculation_method === "METER",
+                ) && d.water !== ""
+                  ? Number(d.water)
+                  : undefined,
               reference: d.reference,
               reason: d.reason,
               confirmWarnings: d.confirmWarnings,
@@ -396,6 +433,32 @@ function Workspace({
         }),
       );
       setResults(response);
+      const saved = new Map(
+        response
+          .filter((r) => r.success && r.reading)
+          .map((r) => [r.contractId, r.reading!]),
+      );
+      client.setQueryData<UtilityWorkspace>(
+        businessQueryKey(
+          ["utility-workspace", propertyId, period],
+          user?.id,
+          user?.activeRole,
+        ),
+        (current) =>
+          current
+            ? {
+                ...current,
+                rows: current.rows.map((row) =>
+                  saved.has(row.id) && row.detail
+                    ? {
+                        ...row,
+                        detail: { ...row.detail, reading: saved.get(row.id)! },
+                      }
+                    : row,
+                ),
+              }
+            : current,
+      );
       const ok = new Set(
         response.filter((r) => r.success).map((r) => r.contractId),
       );
@@ -405,7 +468,9 @@ function Workspace({
       setDrafts(remaining);
       try {
         localStorage.setItem(storageKey, JSON.stringify(remaining));
+        setSavedDraftSnapshot(JSON.stringify(remaining));
       } catch {
+        setSavedDraftSnapshot(null);
         /* Saved server rows remain successful even when local storage is unavailable. */
       }
       setNotice(
@@ -482,6 +547,7 @@ function Workspace({
           : 0),
       0,
     );
+  const validEdited = edited.filter((row) => !issues(row).length);
   return (
     <div className="space-y-4">
       {query.isPending && <p>Đang tải các hợp đồng cần ghi số…</p>}
@@ -579,6 +645,7 @@ function Workspace({
             <option value="LOCKED">Nguồn đã khóa</option>
           </select>
           <button
+            type="button"
             className={secondary}
             onClick={() => {
               if (
@@ -630,11 +697,13 @@ function Workspace({
                   (m) => m.meter_type === type && m.status === "ACTIVE",
                 );
                 const result = results.find((r) => r.contractId === row.id);
+                const warningText = warning(row, type);
+                const rowIssues = drafts[row.id] ? issues(row) : [];
                 return (
                   <tr
                     key={row.id}
                     className={
-                      row.error || e?.error || warning(row, type)
+                      row.error || e?.error || warningText
                         ? "bg-warning-muted"
                         : "border-b"
                     }
@@ -657,6 +726,16 @@ function Workspace({
                     <td className="w-36 p-2">
                       <input
                         aria-label={`Chỉ số ${type} phòng ${row.room_code}`}
+                        aria-invalid={rowIssues.some(
+                          (issue) =>
+                            issue.field ===
+                            (type === "ELECTRICITY" ? "electricity" : "water"),
+                        )}
+                        aria-describedby={
+                          rowIssues.length
+                            ? `utility-errors-${row.id}`
+                            : undefined
+                        }
                         disabled={!row.canWrite || !policy || busy}
                         value={type === "ELECTRICITY" ? d.electricity : d.water}
                         inputMode="decimal"
@@ -700,8 +779,25 @@ function Workspace({
                     <td className="max-w-72 space-y-2 p-2">
                       {row.canWrite && (
                         <>
+                          {tab === tabs[1] && (
+                            <UtilityMeterPhoto
+                              key={`${row.id}:${row.detail?.reading?.version ?? 0}`}
+                              disabled={!row.canWrite || !policy || busy}
+                              roomCode={row.room_code}
+                            />
+                          )}
                           <input
                             aria-label={`Chứng từ phòng ${row.room_code}`}
+                            disabled={busy}
+                            maxLength={500}
+                            aria-invalid={rowIssues.some(
+                              (issue) => issue.field === "reference",
+                            )}
+                            aria-describedby={
+                              rowIssues.length
+                                ? `utility-errors-${row.id}`
+                                : undefined
+                            }
                             placeholder="Mã ảnh/chứng từ đối chiếu"
                             className={input}
                             value={d.reference}
@@ -711,6 +807,16 @@ function Workspace({
                           />
                           <input
                             aria-label={`Lý do phòng ${row.room_code}`}
+                            disabled={busy}
+                            maxLength={1000}
+                            aria-invalid={rowIssues.some(
+                              (issue) => issue.field === "reason",
+                            )}
+                            aria-describedby={
+                              rowIssues.length
+                                ? `utility-errors-${row.id}`
+                                : undefined
+                            }
                             placeholder="Lý do xác nhận"
                             className={input}
                             value={d.reason}
@@ -721,6 +827,15 @@ function Workspace({
                           <label className="flex gap-2 text-xs">
                             <input
                               type="checkbox"
+                              disabled={busy}
+                              aria-invalid={rowIssues.some(
+                                (issue) => issue.field === "confirmWarnings",
+                              )}
+                              aria-describedby={
+                                rowIssues.length
+                                  ? `utility-errors-${row.id}`
+                                  : undefined
+                              }
                               checked={d.confirmWarnings}
                               onChange={(e) =>
                                 update(row, {
@@ -734,8 +849,70 @@ function Workspace({
                           </label>
                         </>
                       )}
+                      {rowIssues.length > 0 && (
+                        <div
+                          id={`utility-errors-${row.id}`}
+                          className="space-y-2 rounded-lg border border-danger/30 bg-danger-muted p-2 text-xs text-danger"
+                        >
+                          <p className="font-semibold">
+                            Chưa thể chốt hợp đồng {row.code}
+                          </p>
+                          <ul className="list-disc space-y-1 pl-4">
+                            {rowIssues.map((issue, index) => (
+                              <li key={`${issue.field}-${index}`}>
+                                {issue.message}
+                              </li>
+                            ))}
+                          </ul>
+                          {rowIssues.some(
+                            (issue) =>
+                              issue.field ===
+                              (type === "ELECTRICITY"
+                                ? "water"
+                                : "electricity"),
+                          ) && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setType(
+                                  type === "ELECTRICITY"
+                                    ? "WATER"
+                                    : "ELECTRICITY",
+                                )
+                              }
+                              className="min-h-9 font-semibold text-link underline"
+                            >
+                              Chuyển sang{" "}
+                              {type === "ELECTRICITY" ? "Nước" : "Điện"} để kiểm
+                              tra
+                            </button>
+                          )}
+                        </div>
+                      )}
+                      {tab === tabs[1] && warningText && (
+                        <UtilityUsageWarning
+                          warning={warningText}
+                          type={type}
+                          previousConsumption={
+                            row.comparison?.[
+                              type === "ELECTRICITY"
+                                ? "electricity_consumption"
+                                : "water_consumption"
+                            ]
+                          }
+                          currentConsumption={e?.consumption}
+                          highMultiplier={
+                            query.data?.warningPolicy?.highMultiplier
+                          }
+                          unit={policy?.unit}
+                          draft={
+                            !!drafts[row.id] ||
+                            row.detail?.reading?.reading_status !== "CONFIRMED"
+                          }
+                        />
+                      )}
                       <p className="text-xs text-warning">
-                        {warning(row, type)}{" "}
+                        {tab !== tabs[1] && warningText}{" "}
                         {row.error ||
                           e?.error ||
                           (row.locked
@@ -746,7 +923,7 @@ function Workspace({
                               ))}
                       </p>
                       {aiAvailability.data?.available &&
-                        warning(row, type) &&
+                        warningText &&
                         e?.consumption != null && (
                           <UtilityAiExplanation
                             propertyId={propertyId}
@@ -776,14 +953,18 @@ function Workspace({
         )}
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-sm">
-            {edited.filter((r) => !issues(r).length).length} dòng hợp lệ /{" "}
-            {edited.length} dòng đã nhập
+            {validEdited.length} dòng hợp lệ / {edited.length} dòng đã nhập
           </span>
           <button
+            type="button"
+            disabled={busy || !dirty}
             className={secondary}
             onClick={() => {
+              setError("");
+              setNotice("");
               try {
                 localStorage.setItem(storageKey, JSON.stringify(drafts));
+                setSavedDraftSnapshot(draftSnapshot);
                 setNotice("Đã lưu nháp trên thiết bị, chưa chốt lên hệ thống.");
               } catch {
                 setError("Không thể lưu nháp trên thiết bị này.");
@@ -793,14 +974,34 @@ function Workspace({
             Lưu nháp trên thiết bị
           </button>
           <button
+            type="button"
+            disabled={busy || query.isPending}
             className={secondary}
             onClick={() => {
+              setError("");
+              setNotice("");
+              if (
+                unsaved &&
+                !window.confirm(
+                  "Nạp nháp đã lưu sẽ thay thế dữ liệu đang nhập chưa lưu trên thiết bị. Tiếp tục?",
+                )
+              )
+                return;
               try {
                 const saved = localStorage.getItem(storageKey);
                 if (!saved) throw Error();
                 const value: unknown = JSON.parse(saved);
                 if (!validUtilityDrafts(value)) throw Error();
+                if (
+                  Object.keys(value as Record<string, unknown>).some(
+                    (id) => !rows.some((row) => row.id === Number(id)),
+                  )
+                )
+                  throw Error();
                 setDrafts(value as Record<number, UtilityDraft>);
+                setSavedDraftSnapshot(JSON.stringify(value));
+                setResults([]);
+                setPreview([]);
                 setNotice(
                   "Đã nạp nháp. Backend sẽ kiểm tra lại version khi chốt.",
                 );
@@ -812,23 +1013,32 @@ function Workspace({
             Nạp nháp
           </button>
           <button
+            type="button"
+            disabled={busy || query.isPending}
             className={secondary}
-            onClick={() =>
+            onClick={() => {
+              setError("");
               setNotice(
                 edited
                   .map(
                     (r) =>
-                      `${r.room_code}: ${issues(r).join("; ") || "Dữ liệu đầu vào hợp lệ; backend sẽ kiểm tra khi chốt"}`,
+                      `${r.room_code}: ${
+                        issues(r)
+                          .map((issue) => issue.message)
+                          .join("; ") ||
+                        "Dữ liệu đầu vào hợp lệ; backend sẽ kiểm tra khi chốt"
+                      }`,
                   )
                   .join(" · ") || "Chưa có dòng nhập.",
-              )
-            }
+              );
+            }}
           >
             Kiểm tra dữ liệu
           </button>
           {query.data?.canWrite && (
             <button
-              disabled={busy || !dirty}
+              type="button"
+              disabled={busy || !validEdited.length}
               className={primary}
               onClick={() => {
                 if (
@@ -841,6 +1051,23 @@ function Workspace({
             >
               {busy ? "Đang chốt…" : "Chốt chỉ số hợp lệ"}
             </button>
+          )}
+          {dirty && (
+            <p className="w-full text-xs text-muted-foreground">
+              {unsaved
+                ? "Có chỉ số đang nhập chưa lưu trên thiết bị hoặc chưa chốt. Lưu nháp để giữ dữ liệu khi rời trang."
+                : "Bản nháp đã được lưu trên thiết bị, chưa chốt lên máy chủ."}{" "}
+              Hợp đồng tính cả điện và nước theo công tơ cần đủ cả hai loại chỉ
+              số.
+            </p>
+          )}
+          {(error || notice) && (
+            <p
+              role={error ? "alert" : "status"}
+              className={`w-full rounded-lg p-3 text-sm ${error ? "bg-danger-muted text-danger" : "bg-accent text-link"}`}
+            >
+              {error || notice}
+            </p>
           )}
         </div>
         {tab === tabs[7] && (
