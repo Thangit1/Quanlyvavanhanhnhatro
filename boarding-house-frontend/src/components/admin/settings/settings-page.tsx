@@ -9,17 +9,22 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import {
+  ArrowRight,
   Bot,
-  Clock3,
+  CheckCircle2,
+  CircleAlert,
   FileClock,
-  KeyRound,
-  ShieldCheck,
-  Sparkles,
+  Info,
 } from "lucide-react";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { ErrorState, PageLoading } from "@/components/shared/dashboard-ui";
 import { SettingsForm } from "@/components/admin/settings/settings-form";
-import { SettingsNavigation } from "@/components/admin/settings/settings-navigation";
+import {
+  SettingsNavigation,
+  settingHref,
+} from "@/components/admin/settings/settings-navigation";
+import { useIntegrations } from "@/hooks/use-integrations";
+import { paymentChecklist } from "@/components/admin/settings/integration-simple";
 import { OrganizationSettingsPanel } from "@/components/admin/settings/organization-settings-panel";
 import { groupFields, settingNavigation } from "@/constants/setting-groups";
 import { adminSettingService } from "@/services/admin-setting.service";
@@ -67,47 +72,31 @@ export function SettingsPage({ section }: { section: SettingSection }) {
   const navItem = settingNavigation.find((item) => item.section === section);
   const inaccessible = navItem?.ownerOnly && !isOwner;
   return (
+    // Tiêu đề và đường dẫn do khung trang (AdminShell) hiển thị — không lặp lại tiêu đề trong nội dung.
     <AdminShell
-      title="Cài đặt hệ thống"
-      subtitle="Vận hành, bảo mật và tích hợp SmartHome AI"
+      title={section === "overview" ? "Cài đặt" : (navItem?.label ?? "Cài đặt")}
     >
-      <div className="mx-auto max-w-[1500px] space-y-6">
-        <header className="rounded-2xl border border-border bg-card p-5 shadow-card sm:p-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-link">
-            Tổng quan / Cài đặt
-          </p>
-          <div className="mt-2 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-            <div>
-              <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
-                {navItem?.label ?? "Cài đặt hệ thống"}
-              </h1>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-                {navItem?.description ??
-                  "Quản lý cấu hình vận hành, bảo mật và tích hợp của SmartHome AI."}
-              </p>
-            </div>
-            {section === "properties" && overviewQuery.data && (
-              <label className="min-w-64">
-                <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">
-                  Khu trọ đang cấu hình
-                </span>
-                <select
-                  value={effectivePropertyId ?? ""}
-                  onChange={(event) =>
-                    setPropertyId(Number(event.target.value))
-                  }
-                  className="min-h-11 w-full rounded-xl border border-input bg-card px-3 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 focus:border-ring"
-                >
-                  {overviewQuery.data.properties.map((property) => (
-                    <option key={property.id} value={property.id}>
-                      {property.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-          </div>
-        </header>
+      <div className="mx-auto max-w-[1400px] space-y-6">
+        {section === "properties" && overviewQuery.data && (
+          <header className="flex justify-end">
+            <label className="min-w-64">
+              <span className="mb-1.5 block text-xs font-semibold text-muted-foreground">
+                Khu trọ đang cấu hình
+              </span>
+              <select
+                value={effectivePropertyId ?? ""}
+                onChange={(event) => setPropertyId(Number(event.target.value))}
+                className="min-h-11 w-full rounded-xl border border-input bg-card px-3 text-sm font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 focus:border-ring"
+              >
+                {overviewQuery.data.properties.map((property) => (
+                  <option key={property.id} value={property.id}>
+                    {property.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </header>
+        )}
         {overviewQuery.isError ? (
           <ErrorState onRetry={() => void overviewQuery.refetch()} />
         ) : inaccessible ? (
@@ -115,13 +104,13 @@ export function SettingsPage({ section }: { section: SettingSection }) {
             Bạn không có quyền truy cập nhóm cài đặt này.
           </div>
         ) : (
-          <div className="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
+          <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-8">
             <SettingsNavigation section={section} isOwner={isOwner} />
             <main className="min-w-0">
               <ConfigurationSources section={section} />
               {section === "organization" && <OrganizationSettingsPanel />}
               {section === "overview" && overviewQuery.data ? (
-                <OverviewPanel data={overviewQuery.data} />
+                <OverviewPanel data={overviewQuery.data} isOwner={isOwner} />
               ) : section === "integrations" ? (
                 <IntegrationCenter />
               ) : section === "audit-logs" ? (
@@ -286,45 +275,124 @@ function SettingsEditor({
   );
 }
 
-function OverviewPanel({ data }: { data: SettingOverview }) {
-  const metrics = [
-    ["Hệ thống", data.systemName, Sparkles, "bg-accent text-link"],
-    ["Múi giờ", data.timezone, Clock3, "bg-cyan-50 text-cyan-700"],
-    [
-      "Bảo mật",
-      data.security.passwordPolicyConfigured
-        ? "Đã cấu hình"
-        : "Chưa hoàn thiện",
-      ShieldCheck,
-      "bg-success-muted text-success",
-    ],
-    [
-      "Khu trọ",
-      `${data.properties.length} cơ sở`,
-      KeyRound,
-      "bg-violet-50 text-violet-700",
-    ],
-  ] as const;
+type SetupItem = {
+  label: string;
+  done: boolean;
+  detail: string;
+  section: SettingSection;
+};
+
+/**
+ * Trang khởi đầu của Cài đặt: danh sách việc cần thiết lập (có trạng thái, bấm để đi tới) và lối tắt theo nhóm.
+ * Trạng thái kết nối lấy từ Trung tâm tích hợp (cấu hình hiệu lực, gồm cả mặc định của hệ thống).
+ */
+function OverviewPanel({
+  data,
+  isOwner,
+}: {
+  data: SettingOverview;
+  isOwner: boolean;
+}) {
+  const { user } = useAuth();
+  const integrations = useIntegrations(user?.id, isOwner);
+  const find = (kind: string) =>
+    integrations.data?.find((item) => item.kind === kind);
+  const payment = find("PAYMENT");
+  const channels = payment ? paymentChecklist(payment) : [];
+  const ways = channels.filter((item) => item.on).map((item) => item.label);
+  const bank = channels.find((item) => item.label.startsWith("Chuyển khoản"));
+  const ready = (kind: string) => !!find(kind)?.enabled && !!find(kind)?.ready;
+  const items: SetupItem[] = [
+    {
+      label: "Nhà trọ",
+      done: data.properties.length > 0,
+      detail: data.properties.length
+        ? `${data.properties.length} nhà trọ đang quản lý`
+        : "Chưa có nhà trọ nào",
+      section: "properties",
+    },
+  ];
+  if (isOwner)
+    items.push(
+      {
+        label: "Cách khách thanh toán",
+        done: ways.length > 0,
+        detail: ways.length
+          ? `Khách đang thấy: ${ways.join(", ")}`
+          : "Chưa bật cách thanh toán nào",
+        section: "integrations",
+      },
+      {
+        label: "Tài khoản nhận chuyển khoản",
+        done: !!bank?.on,
+        detail: bank?.on
+          ? "Đã có, khách quét được mã VietQR"
+          : "Nên thêm để khách chuyển khoản bằng VietQR",
+        section: "integrations",
+      },
+      {
+        label: "Email gửi khách",
+        done: ready("EMAIL"),
+        detail: ready("EMAIL")
+          ? "Đang hoạt động"
+          : "Chưa bật hoặc chưa đủ thông tin",
+        section: "integrations",
+      },
+      {
+        label: "Trợ lý AI",
+        done: ready("AI"),
+        detail: ready("AI")
+          ? "Đang hoạt động"
+          : "Chưa bật hoặc chưa đủ thông tin",
+        section: "integrations",
+      },
+      {
+        label: "Bảo mật đăng nhập",
+        done: !!data.security.passwordPolicyConfigured,
+        detail: data.security.passwordPolicyConfigured
+          ? "Đã có chính sách mật khẩu"
+          : "Nên đặt chính sách mật khẩu",
+        section: "security",
+      },
+    );
+  const remaining = items.filter((item) => !item.done).length;
   return (
-    <div className="space-y-6">
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {metrics.map(([label, value, Icon, tone]) => (
-          <article key={label} className="surface-card p-5 sm:p-6 ">
-            <span
-              className={`grid size-10 place-items-center rounded-xl ${tone}`}
-            >
-              <Icon className="size-5" />
-            </span>
-            <p className="mt-4 text-xs font-medium text-muted-foreground">
-              {label}
-            </p>
-            <p className="mt-1 truncate text-lg font-extrabold text-foreground">
-              {value}
-            </p>
-          </article>
-        ))}
+    <div className="space-y-8">
+      <section className="surface-card overflow-hidden">
+        <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
+          <h2 className="font-bold">Việc cần thiết lập</h2>
+          <span
+            className={`rounded-full px-3 py-1 text-xs font-semibold ${remaining ? "bg-warning-muted text-warning" : "bg-success-muted text-success"}`}
+          >
+            {remaining ? `Còn ${remaining} việc` : "Đã xong"}
+          </span>
+        </div>
+        <ul className="divide-y divide-border">
+          {items.map((item) => (
+            <li key={item.label}>
+              <Link
+                href={settingHref(item.section)}
+                className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-muted"
+              >
+                {item.done ? (
+                  <CheckCircle2 className="size-5 shrink-0 text-success" />
+                ) : (
+                  <CircleAlert className="size-5 shrink-0 text-warning" />
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold">
+                    {item.label}
+                  </span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {item.detail}
+                  </span>
+                </span>
+                <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
+              </Link>
+            </li>
+          ))}
+        </ul>
       </section>
-      <IntegrationCenter compact />
     </div>
   );
 }
@@ -541,40 +609,26 @@ function apiError(reason: unknown) {
   );
 }
 
+/** Ghi chú ngắn về phạm vi áp dụng, chỉ hiện ở các nhóm mà người dùng dễ hiểu nhầm. */
 function ConfigurationSources({ section }: { section: SettingSection }) {
-  const links: [string, string][] = [
-    ["/admin/organizations", "Công ty & khu quản lý"],
-    ["/admin/properties", "Thông tin nhà trọ"],
-    ["/admin/invoices", "Hóa đơn & chính sách thanh toán"],
-    ["/admin/reports/utilities", "Điện nước & cảnh báo"],
-    ["/admin/properties", "Danh mục dịch vụ tại nhà trọ"],
-    ["/admin/accounts", "Nhân viên & quyền truy cập"],
-  ];
+  const notes: Partial<Record<SettingSection, string>> = {
+    properties:
+      "Áp dụng riêng cho nhà trọ đang chọn. Biên bản và hóa đơn đã chốt giữ nguyên số liệu cũ.",
+    contracts:
+      "Thay đổi chỉ áp dụng cho hợp đồng tạo mới, không sửa hợp đồng đã ký.",
+    billing: "Thay đổi chỉ áp dụng cho hóa đơn phát hành sau này.",
+    utilities: "Đơn giá mới chỉ áp dụng cho kỳ chốt số sau này.",
+    payments:
+      "Áp dụng cho mọi nhà trọ của bạn. Hóa đơn đã thanh toán không bị ảnh hưởng.",
+    notifications:
+      "Bật kênh chỉ lưu tùy chọn; kênh email cần được bật ở mục Tích hợp mới gửi được.",
+  };
+  const note = notes[section];
+  if (!note) return null;
   return (
-    <aside className="mb-5 rounded-2xl border border-accent-border bg-accent p-4 text-sm">
-      <p className="font-semibold text-blue-950">Phạm vi và nguồn cấu hình</p>
-      <p className="mt-2 leading-6 text-link">
-        {section === "properties"
-          ? "Quy tắc áp dụng riêng nhà trọ đang chọn. Biên bản và hóa đơn đã chốt giữ dữ liệu snapshot."
-          : "Cấu hình chung hiện thuộc tài khoản chủ nhà; hồ sơ công ty được quản lý riêng tại Công ty & khu quản lý. Cấu hình này không tự ghi đè hợp đồng hoặc hóa đơn đã phát hành."}
-      </p>
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
-        {links.map(([href, label]) => (
-          <Link
-            key={`${href}-${label}`}
-            href={href}
-            className="text-link underline"
-          >
-            {label}
-          </Link>
-        ))}
-      </div>
-      {["notifications", "integrations"].includes(section) && (
-        <p className="mt-3 text-link">
-          Bật kênh chỉ lưu tùy chọn. Email/SMS/Zalo cần bộ gửi được cấu hình và
-          xác nhận; lưu cấu hình không đồng nghĩa đã gửi thông báo.
-        </p>
-      )}
-    </aside>
+    <p className="mb-5 flex items-start gap-2 rounded-xl bg-muted px-4 py-3 text-sm text-muted-foreground">
+      <Info className="mt-0.5 size-4 shrink-0" />
+      {note}
+    </p>
   );
 }

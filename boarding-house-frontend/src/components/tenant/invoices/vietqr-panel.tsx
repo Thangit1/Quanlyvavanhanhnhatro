@@ -27,33 +27,30 @@ export function VietQrPanel({
     retry: false,
   });
   if (query.isLoading)
-    return <p className="mt-3 text-sm">Đang lấy hướng dẫn VietQR…</p>;
+    return <p className="text-sm text-muted-foreground">Đang tạo mã QR…</p>;
   if (query.isError || !query.data?.available || imageFailed)
     return (
-      <p className="mt-3 text-sm text-muted-foreground">
-        VietQR chưa khả dụng. Bạn vẫn có thể chuyển khoản theo tài khoản, số
-        tiền và mã tham chiếu hiển thị ở trên.
+      <p className="rounded-xl bg-muted p-4 text-sm text-muted-foreground">
+        Chưa tạo được mã QR. Bạn vẫn chuyển khoản được theo thông tin bên cạnh.
       </p>
     );
   return (
-    <div className="mt-4 rounded-xl border border-border bg-card p-4">
-      <h3 className="font-bold">Quét VietQR để chuyển khoản</h3>
-      {/* Dynamic provider-generated payment instruction, not a repository image asset. */}
+    <figure className="mx-auto w-full max-w-[280px] rounded-xl border border-border bg-white p-3 text-center">
+      {/* Mã do VietQR sinh động theo phiên, không phải ảnh tĩnh trong repo. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={query.data.qrUrl}
-        alt="VietQR cho đúng số tiền và mã tham chiếu của hóa đơn"
-        width={320}
-        height={380}
+        alt="Mã VietQR đúng số tiền và nội dung chuyển khoản của hóa đơn"
+        width={256}
+        height={300}
         loading="lazy"
         referrerPolicy="no-referrer"
         onError={() => setImageFailed(true)}
-        className="mx-auto mt-3 max-w-full"
+        className="mx-auto max-w-full"
       />
-      <p className="mt-2 text-sm text-muted-foreground">
-        Kiểm tra người nhận và số tiền trong ứng dụng ngân hàng. Quét mã hoặc
-        gửi minh chứng chưa có nghĩa là hóa đơn đã được xác nhận thanh toán.
-      </p>
-    </div>
+      <figcaption className="mt-2 text-xs text-slate-600">
+        Mở app ngân hàng → Quét mã QR
+      </figcaption>
+    </figure>
   );
 }

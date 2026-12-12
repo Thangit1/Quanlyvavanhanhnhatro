@@ -36,13 +36,7 @@ function render({ status = "ISSUED", session = null, canPay = true } = {}) {
     ],
   };
   const sandboxModule = { exports: {} };
-  let stateIndex = 0;
   const mocks = {
-    react: {
-      ...React,
-      useState: (initial) =>
-        React.useState(stateIndex++ === 0 ? "BANK_TRANSFER" : initial),
-    },
     "next/link": ({ children, ...props }) =>
       React.createElement("a", props, children),
     "@/providers/auth-provider": {
@@ -53,13 +47,18 @@ function render({ status = "ISSUED", session = null, canPay = true } = {}) {
       useActivePaymentSession: () => ({ data: session }),
       useInvoiceActions: () => ({ session: {}, proof: {} }),
     },
+    "@/hooks/use-tenant-gateway": {
+      useInvoiceGateways: () => ({ data: [] }),
+      usePendingGatewaySession: () => ({ data: undefined }),
+    },
     "@/lib/api-error": { apiErrorMessage: () => "Error" },
     "@/components/shared/dashboard-ui": {
       ErrorState: () => null,
       PageLoading: () => null,
     },
     "./invoice-ui": { money: (value) => `${value} VND` },
-    "./gateway-payment-panel": { GatewayPaymentPanel: () => null },
+    "./gateway-checkout": { GatewayCheckout: () => null },
+    "./momo-mock-checkout": { MOMO_MOCK_LABEL: "MoMo (mô phỏng)" },
     "./vietqr-panel": { VietQrPanel: () => null },
   };
   vm.runInNewContext(compiled, {
@@ -85,8 +84,8 @@ test("tenant cannot edit amount even if legacy policy allowed partial payments",
 });
 test("overdue invoice keeps payment choices and explains full balance", () => {
   const html = render({ status: "OVERDUE" });
-  assert.match(html, /đã quá hạn/);
-  assert.match(html, /Chọn phương thức/);
+  assert.match(html, /Đã quá hạn/);
+  assert.match(html, /Chọn cách thanh toán/);
 });
 test("restored pending proof displays reconciliation and hides new payment and proof forms", () => {
   const html = render({
@@ -98,9 +97,9 @@ test("restored pending proof displays reconciliation and hides new payment and p
       expiresAt: "2026-11-11T12:00:00",
     },
   });
-  assert.match(html, /Đang chờ đối soát/);
-  assert.match(html, /Kiểm tra lại trạng thái/);
-  assert.doesNotMatch(html, /Chọn phương thức|type="file"/);
+  assert.match(html, /đối soát/);
+  assert.match(html, /không chuyển thêm tiền/);
+  assert.doesNotMatch(html, /type="file"|Tạo mã chuyển khoản/);
 });
 test("cash session has staff collection instructions without self confirmation", () => {
   const html = render({
@@ -112,12 +111,12 @@ test("cash session has staff collection instructions without self confirmation",
       expiresAt: "2026-11-11T12:00:00",
     },
   });
-  assert.match(html, /nhân viên xác nhận/);
-  assert.doesNotMatch(html, /type="file"|Chọn phương thức/);
+  assert.match(html, /chủ nhà sẽ xác nhận/);
+  assert.doesNotMatch(html, /type="file"|Tạo mã chuyển khoản/);
 });
 test("settled invoice cannot start another payment", () => {
   assert.doesNotMatch(
     render({ status: "PAID", canPay: false }),
-    /Chọn phương thức|Tiếp tục/,
+    /Chọn cách thanh toán|Tạo mã chuyển khoản/,
   );
 });

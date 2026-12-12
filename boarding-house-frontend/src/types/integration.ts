@@ -10,6 +10,14 @@ export type IntegrationConfiguration = {
   version: number;
   secretsConfigured: Record<string, boolean>;
   secretStoreWritable: boolean;
+  /** PLATFORM: đang dùng mặc định của hệ thống; CUSTOM: cấu hình riêng của chủ nhà. */
+  source?: "PLATFORM" | "CUSTOM";
+  /** Hệ thống đã khai báo mặc định cho nhóm này (biến PLATFORM_* trên máy chủ). */
+  platformAvailable?: boolean;
+  /** Cho phép chủ nhà cấu hình riêng (Web Push luôn dùng của hệ thống). */
+  customAllowed?: boolean;
+  /** Đã bật và đủ thông tin để chạy. */
+  ready?: boolean;
   lastCheckedAt?: string;
   resultCode?: string;
   capabilities?: Record<string, unknown>;

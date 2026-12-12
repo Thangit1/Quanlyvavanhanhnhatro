@@ -17,6 +17,7 @@ import {
   Zap,
 } from "lucide-react";
 import type { SettingSection } from "@/types/admin-setting";
+import { BANKS } from "@/constants/banks";
 
 export interface SettingNavItem {
   section: SettingSection;
@@ -29,19 +30,19 @@ export const settingNavigation: SettingNavItem[] = [
   {
     section: "overview",
     label: "Tổng quan",
-    description: "Trạng thái cấu hình",
+    description: "Việc cần thiết lập",
     icon: LayoutDashboard,
   },
   {
     section: "profile",
-    label: "Hồ sơ quản trị",
-    description: "Thông tin cá nhân",
+    label: "Hồ sơ của tôi",
+    description: "Tên, liên hệ và mật khẩu",
     icon: UserRound,
   },
   {
     section: "general",
     label: "Cài đặt chung",
-    description: "Thương hiệu và vùng",
+    description: "Tên hệ thống, ngôn ngữ, múi giờ",
     icon: Settings2,
     ownerOnly: true,
   },
@@ -89,7 +90,7 @@ export const settingNavigation: SettingNavItem[] = [
   {
     section: "payments",
     label: "Thanh toán",
-    description: "Tiền mặt, ngân hàng và QR",
+    description: "Tiền mặt, tài khoản ngân hàng, VietQR",
     icon: CreditCard,
     ownerOnly: true,
   },
@@ -110,14 +111,14 @@ export const settingNavigation: SettingNavItem[] = [
   {
     section: "ai",
     label: "Trí tuệ nhân tạo",
-    description: "Mô hình và tính năng",
+    description: "Tùy chỉnh nâng cao cho AI",
     icon: Bot,
     ownerOnly: true,
   },
   {
     section: "integrations",
-    label: "Tích hợp",
-    description: "Kết nối dịch vụ ngoài",
+    label: "Kết nối",
+    description: "Email, thanh toán online, AI, thông báo đẩy",
     icon: Gauge,
     ownerOnly: true,
   },
@@ -542,8 +543,12 @@ export const groupFields: Partial<Record<SettingSection, SettingField[]>> = {
     { key: "bankName", label: "Ngân hàng", type: "text" },
     {
       key: "bankBin",
-      label: "Mã BIN ngân hàng VietQR (6 chữ số)",
-      type: "text",
+      label: "Ngân hàng cho mã VietQR",
+      type: "select",
+      options: BANKS.map((bank) => ({
+        value: bank.bin,
+        label: `${bank.name} (${bank.bin})`,
+      })),
     },
     { key: "accountName", label: "Chủ tài khoản", type: "text" },
     { key: "accountNumber", label: "Số tài khoản", type: "text" },

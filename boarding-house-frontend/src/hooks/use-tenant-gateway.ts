@@ -13,6 +13,12 @@ export const useInvoiceGateways = (invoiceId: number) =>
     queryFn: ({ signal }) => service.gateways(invoiceId, signal),
   });
 
+export const usePendingGatewaySession = (invoiceId: number) =>
+  useQuery({
+    queryKey: ["invoice-gateway-pending", invoiceId],
+    queryFn: () => service.pending(invoiceId),
+  });
+
 export function useGatewayActions(invoiceId: number) {
   const create = useMutation({
     mutationFn: (input: { provider: string; key: string }) =>

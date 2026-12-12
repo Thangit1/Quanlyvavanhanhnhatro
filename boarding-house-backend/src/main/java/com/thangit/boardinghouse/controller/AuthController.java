@@ -34,11 +34,13 @@ public class AuthController {
     private final com.thangit.boardinghouse.security.LiveSessionVerifier sessions;
     private final com.thangit.boardinghouse.service.PasswordRecoveryService recovery;
     private final com.thangit.boardinghouse.security.ClientAddress addresses;
+    private final com.thangit.boardinghouse.service.AccountPasswordService accountPasswords;
 
-    public AuthController(AuthService authService, RegistrationService registrationService, AuthProperties properties,com.thangit.boardinghouse.security.LiveSessionVerifier sessions, com.thangit.boardinghouse.service.PasswordRecoveryService recovery, com.thangit.boardinghouse.security.ClientAddress addresses) {
+    public AuthController(AuthService authService, RegistrationService registrationService, AuthProperties properties,com.thangit.boardinghouse.security.LiveSessionVerifier sessions, com.thangit.boardinghouse.service.PasswordRecoveryService recovery, com.thangit.boardinghouse.security.ClientAddress addresses, com.thangit.boardinghouse.service.AccountPasswordService accountPasswords) {
         this.authService = authService; this.registrationService = registrationService; this.properties = properties;this.sessions=sessions;
         this.recovery = recovery;
         this.addresses = addresses;
+        this.accountPasswords = accountPasswords;
     }
 
     @PostMapping("/register")
@@ -91,6 +93,14 @@ public class AuthController {
         recovery.reset(body, clientIp(request));
         return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO).toString())
                 .body(ApiResponse.success("Đặt lại mật khẩu thành công. Vui lòng đăng nhập bằng mật khẩu mới.", null));
+    }
+
+    @PostMapping("/change-password")
+    public ApiResponse<Void> changePassword(
+            @AuthenticationPrincipal AuthenticatedUser principal,
+            @Valid @RequestBody com.thangit.boardinghouse.dto.request.auth.ChangePasswordRequest body) {
+        accountPasswords.change(principal, body);
+        return ApiResponse.success("Mật khẩu đã được cập nhật.", null);
     }
 
     private ResponseCookie cookie(String value, Duration maxAge) {
