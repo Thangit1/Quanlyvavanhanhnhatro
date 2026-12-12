@@ -8,7 +8,6 @@ import {
   CreditCard,
   Bot,
   RefreshCw,
-  Settings2,
   ScrollText,
 } from "lucide-react";
 import { apiErrorMessage } from "@/lib/api-error";
@@ -25,6 +24,7 @@ import {
   useZaloOauth,
   useZaloTemplates,
 } from "@/hooks/use-integrations";
+import { SimpleIntegration } from "./integration-simple";
 import type {
   IntegrationConfiguration as Configuration,
   IntegrationKind as Kind,
@@ -35,7 +35,7 @@ const definitions = [
   {
     kind: "EMAIL" as const,
     name: "Email",
-    description: "SMTP cho hợp đồng, hóa đơn và nhắc việc.",
+    description: "Gửi hóa đơn, hợp đồng và nhắc hạn qua email.",
     icon: Mail,
   },
   {
@@ -46,20 +46,20 @@ const definitions = [
   },
   {
     kind: "WEB_PUSH" as const,
-    name: "Web Push",
-    description: "Thông báo trình duyệt khi người dùng chủ động đăng ký.",
+    name: "Thông báo đẩy",
+    description: "Thông báo hiện ngay trên điện thoại, máy tính của khách.",
     icon: BellRing,
   },
   {
     kind: "PAYMENT" as const,
     name: "Thanh toán",
-    description: "Tiền mặt, ngân hàng, VNPay và MoMo theo từng môi trường.",
+    description: "Cách khách trả tiền: tiền mặt, chuyển khoản, VNPay, MoMo.",
     icon: CreditCard,
   },
   {
     kind: "AI" as const,
     name: "Trí tuệ nhân tạo",
-    description: "Kiểm tra provider/model; phân biệt mô hình với quy tắc.",
+    description: "Trợ lý hỏi đáp và các gợi ý tự động.",
     icon: Bot,
   },
 ];
@@ -240,8 +240,8 @@ export function IntegrationCenter({ compact = false }: { compact?: boolean }) {
       <div className="surface-card p-5">
         <h2 className="text-xl font-bold">Trung tâm tích hợp</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Cấu hình dùng chung cho các nhà trọ của chủ nhà hiện tại. Lưu cấu hình
-          chưa có nghĩa là kết nối thành công.
+          Mặc định hệ thống đã lo phần kỹ thuật (API key, máy chủ email, cổng
+          thanh toán). Bạn chỉ cần bật tính năng và nhập tài khoản ngân hàng.
         </p>
         <a
           href="/integration-guide.html"
@@ -249,7 +249,7 @@ export function IntegrationCenter({ compact = false }: { compact?: boolean }) {
           rel="noreferrer"
           className="mt-3 inline-block text-sm font-semibold text-link underline"
         >
-          Hướng dẫn SMTP, Zalo, Web Push, thanh toán và AI
+          Hướng dẫn cấu hình riêng (nâng cao)
         </a>
       </div>
       {error && (
@@ -275,100 +275,71 @@ export function IntegrationCenter({ compact = false }: { compact?: boolean }) {
           <Button onClick={() => void query.refetch()}>Thử lại</Button>
         </div>
       )}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {definitions.map((definition) => {
-          const config = query.data?.find(
-            (item) => item.kind === definition.kind,
-          );
-          const Icon = definition.icon;
-          return (
-            <article
-              key={definition.kind}
-              className="surface-card flex flex-col gap-3 p-5"
-            >
-              <div className="flex items-start gap-3">
-                <span className="rounded-xl bg-accent p-3 text-link">
-                  <Icon className="size-5" />
-                </span>
-                <div>
-                  <h3 className="font-bold">{definition.name}</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {definition.description}
-                  </p>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {definitions
+          .filter((definition) => definition.kind !== "ZALO")
+          .map((definition) => {
+            const config = query.data?.find(
+              (item) => item.kind === definition.kind,
+            );
+            const Icon = definition.icon;
+            return (
+              <article
+                key={definition.kind}
+                className="surface-card flex flex-col gap-3 p-5"
+              >
+                <div className="flex items-start gap-3">
+                  <span className="rounded-xl bg-accent p-3 text-link">
+                    <Icon className="size-5" />
+                  </span>
+                  <div>
+                    <h3 className="font-bold">{definition.name}</h3>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {definition.description}
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <div className="flex flex-wrap gap-2 text-xs">
-                <span className="rounded-full border border-border bg-muted px-3 py-1">
-                  {config?.provider ?? "—"}
-                </span>
-                <span className="rounded-full border border-border bg-muted px-3 py-1">
-                  {config?.environment ?? "—"}
-                </span>
-                <span
-                  className={`rounded-full px-3 py-1 font-semibold ${config?.status === "CONNECTED" ? "bg-success-muted text-success" : config?.status === "ERROR" ? "bg-danger-muted text-danger" : "bg-muted text-secondary-foreground"}`}
-                >
-                  {config ? labels[config.status] || config.status : "Đang tải"}
-                </span>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Kiểm tra gần nhất:{" "}
-                {config?.lastCheckedAt
-                  ? new Date(config.lastCheckedAt).toLocaleString("vi-VN")
-                  : "Chưa kiểm tra"}
-              </p>
-              {config?.resultCode && (
-                <p className="break-words text-xs text-muted-foreground">
-                  {config.resultCode}
-                </p>
-              )}
-              {config?.capabilities && (
-                <dl className="space-y-1 rounded-xl bg-muted p-3 text-xs">
-                  {Object.entries(config.capabilities).map(([key, value]) => (
-                    <div className="flex justify-between gap-3" key={key}>
-                      <dt>{key}</dt>
-                      <dd className="break-all">{String(value)}</dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-              <div className="mt-auto flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  disabled={!config}
-                  onClick={() => {
-                    setSelected(definition.kind);
-                    setHistory(undefined);
-                  }}
-                >
-                  <Settings2 className="size-4" />
-                  Cấu hình
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={!config || !!busy}
-                  onClick={() => void operate(definition.kind, "CHECK")}
-                >
-                  <RefreshCw className="size-4" />
-                  {busy === definition.kind
-                    ? "Đang kiểm tra…"
-                    : "Kiểm tra kết nối"}
-                </Button>
-                <Button
-                  variant="ghost"
-                  disabled={!config}
-                  onClick={() =>
-                    setHistory(
-                      history === definition.kind ? undefined : definition.kind,
-                    )
-                  }
-                >
-                  <ScrollText className="size-4" />
-                  Nhật ký
-                </Button>
-              </div>
-            </article>
-          );
-        })}
+                {config ? (
+                  <SimpleIntegration
+                    key={`${config.kind}-${config.version}-${config.source}`}
+                    config={config}
+                    onAdvanced={() => {
+                      setSelected(definition.kind);
+                      setHistory(undefined);
+                    }}
+                  />
+                ) : (
+                  <p className="text-sm text-muted-foreground">Đang tải…</p>
+                )}
+                <div className="mt-auto flex flex-wrap gap-2">
+                  <Button
+                    variant="ghost"
+                    disabled={!config || !!busy}
+                    onClick={() => void operate(definition.kind, "CHECK")}
+                  >
+                    <RefreshCw className="size-4" />
+                    {busy === definition.kind
+                      ? "Đang kiểm tra…"
+                      : "Kiểm tra kết nối"}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    disabled={!config}
+                    onClick={() =>
+                      setHistory(
+                        history === definition.kind
+                          ? undefined
+                          : definition.kind,
+                      )
+                    }
+                  >
+                    <ScrollText className="size-4" />
+                    Nhật ký
+                  </Button>
+                </div>
+              </article>
+            );
+          })}
       </div>
       {selected && query.data?.find((item) => item.kind === selected) && (
         <IntegrationForm
@@ -548,6 +519,7 @@ function IntegrationForm({
           enabled,
           settings: {
             ...values,
+            useCustom: true,
             ...(config.kind === "ZALO"
               ? { templateParameters: JSON.parse(businessParameters) }
               : {}),

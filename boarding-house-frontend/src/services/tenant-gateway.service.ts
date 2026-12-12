@@ -7,6 +7,7 @@ export type GatewaySession = {
   environment: string;
   status: string;
   checkout_url?: string;
+  result_code?: string;
   realMoney?: boolean;
   amount?: number;
 };
@@ -31,6 +32,19 @@ export const tenantGatewayService = {
         { headers: { "Idempotency-Key": key } },
       )
     ).data.data,
+  /** Phiên còn chờ thanh toán của hóa đơn (để tiếp tục hoặc ngừng sau khi tải lại trang). */
+  pending: async (invoiceId: number) => {
+    const page = (
+      await apiClient.get<
+        ApiEnvelope<{ content: (GatewaySession & { invoice_id: number })[] }>
+      >(`/tenant/gateway-sessions`, { params: { page: 0, size: 20 } })
+    ).data.data;
+    return (
+      page.content.find(
+        (s) => s.invoice_id === invoiceId && s.status === "PENDING",
+      ) ?? null
+    );
+  },
   session: async (sessionId: number) =>
     (
       await apiClient.get<ApiEnvelope<GatewaySession>>(

@@ -3,6 +3,8 @@
 - **Nhánh hiện tại:** `feature/integration-smoke-tools` (commit mới nhất xem `git log`) — **chưa push được**: tài khoản GitHub `DNTt30` không có quyền ghi vào `Thangit1/Quanlyvavanhanhnhatro` (403). Cần chủ repo thêm collaborator, hoặc fork rồi tạo PR từ fork.
 - **Cập nhật lần cuối:** `2026-11-30`
 
+- **2026-11-30 (seed demo tích hợp chủ nhà #3):** thêm `database/seed-chunha-integrations.sql` để chuẩn bị 3 tenant, 1 hợp đồng active, hóa đơn chưa thanh toán, 2 kỳ điện nước và ticket bảo trì urgent; 2 tenant khác để thử tạo hợp đồng/mời email. Seed chỉ gắn vào `chunha@smarthome.local`, không sửa cấu hình/credential tích hợp. Đã chạy hai lần trên DB local thành công, không nhân bản tài khoản/hợp đồng/hóa đơn/ticket.
+
 ## 1. Việc vừa hoàn thành
 
 - **2026-11-30 (đợt 26): Bảo trì theo phản hồi bên nhận** — form tạo yêu cầu không lọc được phòng (lọc qua tầng/tòa nhưng phòng chưa gắn tầng) → options trả `parentId` = nhà trọ; seed thêm hồ sơ + giao nhà trọ cho kỹ thuật viên (trước đó danh sách phân công trống); thông báo trong app cho người thuê ở mỗi mốc (tiếp nhận, phân công, lên lịch, bắt đầu, hoàn thành, nghiệm thu, hủy — cả từ quản lý lẫn kỹ thuật viên) và cho kỹ thuật viên khi được phân công. Đã kiểm tra: VNPAY tạo phiên sandbox, VietQR ra mã khi bật chuyển khoản + đủ BIN/số TK/tên. Email: đổi mật khẩu không gửi thư (chỉ ghi nhật ký); thư nghiệp vụ cần `MAIL_BUSINESS_DELIVERY_ENABLED=true` + tích hợp Email + người nhận bật email.

@@ -7,7 +7,10 @@ import { ConfirmDialog } from "@/components/tenant/account/account-ui";
 import { useAuth } from "@/providers/auth-provider";
 import { roleLabel } from "@/types/auth";
 
-export function AdminUserMenu() {
+export function AdminUserMenu({
+  profileHref,
+  passwordHref,
+}: { profileHref?: string; passwordHref?: string } = {}) {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const [confirmingLogout, setConfirmingLogout] = useState(false);
@@ -77,16 +80,19 @@ export function AdminUserMenu() {
                   {user.fullName}
                 </span>
                 <span className="block text-xs text-muted-foreground">
-                  {roleLabel[user.activeRole]}
+                  {user.activeRole === "TECHNICIAN"
+                    ? "Nhân viên kỹ thuật"
+                    : roleLabel[user.activeRole]}
                 </span>
               </span>
             </div>
             <div className="my-1 border-t border-border" />
             <Link
               href={
-                user.activeRole === "ACCOUNTANT"
+                profileHref ??
+                (user.activeRole === "ACCOUNTANT"
                   ? "/accountant/account"
-                  : "/admin/settings/profile"
+                  : "/admin/settings/profile")
               }
               role="menuitem"
               onClick={() => setOpen(false)}
@@ -96,7 +102,7 @@ export function AdminUserMenu() {
               Thông tin cá nhân
             </Link>
             <Link
-              href="/forgot-password"
+              href={passwordHref ?? "/admin/account/change-password"}
               role="menuitem"
               onClick={() => setOpen(false)}
               className={menuItemClass}
