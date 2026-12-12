@@ -1,6 +1,8 @@
 import { apiClient, type ApiEnvelope } from "@/services/api-client";
+import { propertyOccupancy } from "@/lib/property-occupancy";
 import type {
   ExportJob,
+  OccupancyReportDetail,
   ReportData,
   ReportFilters,
   ReportOverview,
@@ -13,13 +15,13 @@ const params = (filters: ReportFilters) => ({
     ? filters.propertyIds.join(",")
     : undefined,
 });
-const getReport = async (
+const getReport = async <TDetail = Record<string, unknown>>(
   type: string,
   filters: ReportFilters,
   signal?: AbortSignal,
 ) =>
   (
-    await apiClient.get<ApiEnvelope<ReportData>>(`${base}/${type}`, {
+    await apiClient.get<ApiEnvelope<ReportData<TDetail>>>(`${base}/${type}`, {
       params: params(filters),
       signal,
     })
@@ -33,7 +35,14 @@ export const adminReportService = {
       })
     ).data.data,
   report: getReport,
-  occupancy: (filters: ReportFilters) => getReport("occupancy", filters),
+  occupancy: async (filters: ReportFilters, signal?: AbortSignal) => {
+    const report = await getReport<OccupancyReportDetail>(
+      "occupancy",
+      filters,
+      signal,
+    );
+    return propertyOccupancy(report?.details);
+  },
   revenue: (filters: ReportFilters) => getReport("revenue", filters),
   expenses: (filters: ReportFilters) => getReport("expenses", filters),
   profit: (filters: ReportFilters) => getReport("profit", filters),

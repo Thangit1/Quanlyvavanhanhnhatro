@@ -141,8 +141,7 @@ export function AdminDashboard() {
   });
   const occupancy = useScopedQuery({
     queryKey: ["dashboard-occupancy", filters],
-    queryFn: ({ signal }) =>
-      adminReportService.report("occupancy", filters, signal),
+    queryFn: ({ signal }) => adminReportService.occupancy(filters, signal),
     enabled: allowed,
   });
   const lifecycle = useScopedQuery({
@@ -420,25 +419,27 @@ export function AdminDashboard() {
                     <LoadingSkeleton />
                   ) : occupancy.isError ? (
                     <ErrorState onRetry={() => void occupancy.refetch()} />
-                  ) : !occupancy.data?.details.length ? (
+                  ) : !occupancy.data?.length ? (
                     <EmptyState text="Chưa có dữ liệu công suất." />
                   ) : (
                     <div className="max-h-80 space-y-4 overflow-y-auto">
-                      {occupancy.data.details.map((r, i) => (
+                      {occupancy.data.map((r, i) => (
                         <div key={i}>
                           <div className="mb-2 flex justify-between gap-3 text-sm">
-                            <span>{String(r.property_name)}</span>
+                            <span>
+                              {r.propertyName ?? "Chưa có tên nhà trọ"}
+                            </span>
                             <strong>
-                              {r.occupancy_rate == null
+                              {r.occupancyRate == null
                                 ? "—"
-                                : `${r.occupancy_rate}%`}
+                                : `${r.occupancyRate}%`}
                             </strong>
                           </div>
                           <div className="h-2 overflow-hidden rounded-full bg-muted">
                             <div
                               className="h-full rounded-full bg-primary hover:bg-primary-hover"
                               style={{
-                                width: `${Math.max(0, Math.min(100, Number(r.occupancy_rate ?? 0)))}%`,
+                                width: `${r.occupancyRate ?? 0}%`,
                               }}
                             />
                           </div>

@@ -37,13 +37,28 @@ export interface ReportOverview {
   operationalAlerts: ReportAlert[];
   updatedAt: string;
 }
-export interface ReportData {
+// AdminReportRepository.map converts SQL aliases to camelCase before serialization.
+export interface OccupancyReportDetail {
+  propertyName: string | null;
+  totalRooms: number | null;
+  occupiedRooms: number | null;
+  vacantRooms: number | null;
+  maintenanceRooms: number | null;
+  inactiveRooms: number | null;
+  occupancyRate: number | null;
+  averageRoomRent: number | null;
+}
+export interface PropertyOccupancy {
+  propertyName: string | null;
+  occupancyRate: number | null;
+}
+export interface ReportData<TDetail = Record<string, unknown>> {
   reportType: string;
   scope: ReportScope;
   summary: Record<string, number>;
   trend: ChartPoint[];
   breakdown: ChartPoint[];
-  details: Array<Record<string, unknown>>;
+  details: TDetail[];
   updatedAt: string;
 }
 export interface ExportJob {
