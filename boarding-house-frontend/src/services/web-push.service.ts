@@ -110,3 +110,20 @@ export async function disableWebPush() {
     }
   }
 }
+
+export type PushState = "on" | "off" | "blocked" | "unsupported";
+
+/** Trạng thái thông báo của trình duyệt này: đã bật, chưa bật, bị chặn quyền, hoặc không hỗ trợ (cần HTTPS). */
+export async function pushState(): Promise<PushState> {
+  if (
+    !window.isSecureContext ||
+    !("serviceWorker" in navigator) ||
+    !("PushManager" in window) ||
+    !("Notification" in window)
+  )
+    return "unsupported";
+  if (Notification.permission === "denied") return "blocked";
+  const registration = await navigator.serviceWorker.getRegistration("/");
+  const subscription = await registration?.pushManager.getSubscription();
+  return subscription ? "on" : "off";
+}

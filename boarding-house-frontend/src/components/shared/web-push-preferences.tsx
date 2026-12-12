@@ -1,44 +1,87 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { BellRing } from "lucide-react";
 import { useScopedQuery } from "@/hooks/use-scoped-query";
 import {
   disableWebPush,
   enableWebPush,
   pushOptions,
+  pushState,
+  type PushState,
 } from "@/services/web-push.service";
 import { apiErrorMessage } from "@/lib/api-error";
-import { apiClient, type ApiEnvelope } from "@/services/api-client";
+
+/**
+ * Một công tắc bật/tắt thông báo trên trình duyệt này (hiện đúng trạng thái hiện tại). Ẩn khi chủ nhà chưa có
+ * kênh thông báo đẩy; báo rõ khi trình duyệt chặn quyền hoặc không hỗ trợ.
+ */
 export function WebPushPreferences() {
   const options = useScopedQuery({
     queryKey: ["web-push-options"],
     queryFn: pushOptions,
   });
-  const zalo = useScopedQuery({
-    queryKey: ["zalo-notification-consent"],
-    queryFn: async () =>
-      (
-        await apiClient.get<ApiEnvelope<{ enabled: boolean }>>(
-          "/integrations/notification-consent/ZALO",
-        )
-      ).data.data,
-  });
   const [ownerId, setOwnerId] = useState(0);
+  const [state, setState] = useState<PushState>();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const selected =
     options.data?.find((item) => item.ownerId === ownerId) || options.data?.[0];
+
+  useEffect(() => {
+    void pushState().then(setState);
+  }, []);
+
+  if (!selected || !state) return null;
+
+  async function toggle(on: boolean) {
+    if (!selected) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      if (on) await enableWebPush(selected);
+      else await disableWebPush();
+    } catch (error) {
+      setMessage(apiErrorMessage(error));
+    } finally {
+      setState(await pushState());
+      setBusy(false);
+    }
+  }
+
+  const hint =
+    state === "blocked"
+      ? "Trình duyệt đang chặn thông báo. Bấm biểu tượng ổ khóa cạnh địa chỉ web → cho phép Thông báo."
+      : state === "unsupported"
+        ? "Trình duyệt này không hỗ trợ (cần mở bằng https)."
+        : state === "on"
+          ? "Bạn sẽ nhận thông báo cả khi không mở trang."
+          : "Nhận thông báo cả khi không mở trang.";
+
   return (
-    <div className="mt-4 space-y-2 border-t border-border pt-3">
-      <p className="text-sm font-semibold">Thông báo trình duyệt</p>
-      <p className="text-xs text-muted-foreground">
-        Web Push cần bạn chủ động bật và cấp quyền. Nội dung trên màn hình khóa
-        chỉ thông báo có cập nhật.
-      </p>
-      {(options.data?.length || 0) > 1 && (
+    <div className="border-t border-border px-4 py-3">
+      <label className="flex items-center gap-3">
+        <BellRing className="size-4 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium">
+            Thông báo trên trình duyệt này
+          </span>
+          <span className="block text-xs text-muted-foreground">{hint}</span>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          aria-label="Thông báo trên trình duyệt này"
+          className="size-5 shrink-0 accent-[var(--primary)]"
+          checked={state === "on"}
+          disabled={busy || state === "blocked" || state === "unsupported"}
+          onChange={(event) => void toggle(event.target.checked)}
+        />
+      </label>
+      {(options.data?.length || 0) > 1 && state !== "on" && (
         <select
-          aria-label="Chủ nhà gửi Web Push"
-          className="w-full rounded-lg border border-input bg-card p-2 text-sm"
-          value={selected?.ownerId}
+          aria-label="Nhận thông báo từ"
+          className="mt-2 w-full rounded-lg border border-input bg-card p-2 text-sm"
+          value={selected.ownerId}
           onChange={(event) => setOwnerId(Number(event.target.value))}
         >
           {options.data?.map((item) => (
@@ -48,72 +91,8 @@ export function WebPushPreferences() {
           ))}
         </select>
       )}
-      <div className="flex gap-2">
-        <button
-          disabled={busy || !selected}
-          className="rounded-lg border border-border px-3 py-2 text-xs font-semibold disabled:opacity-50"
-          onClick={async () => {
-            if (!selected) return;
-            setBusy(true);
-            try {
-              await enableWebPush(selected);
-              setMessage("Đã đăng ký Web Push cho trình duyệt này.");
-            } catch (error) {
-              setMessage(apiErrorMessage(error));
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          Bật thông báo trình duyệt
-        </button>
-        <button
-          disabled={busy}
-          className="rounded-lg border border-border px-3 py-2 text-xs"
-          onClick={async () => {
-            setBusy(true);
-            try {
-              await disableWebPush();
-              setMessage("Đã tắt thông báo trình duyệt này.");
-            } catch (error) {
-              setMessage(apiErrorMessage(error));
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          Tắt
-        </button>
-      </div>
-      {!options.isPending && !selected && (
-        <p className="text-xs text-muted-foreground">
-          Chủ nhà chưa cấu hình Web Push.
-        </p>
-      )}
-      <label className="flex items-start gap-2 text-xs">
-        <input
-          type="checkbox"
-          checked={zalo.data?.enabled || false}
-          disabled={busy || zalo.isPending || zalo.isError}
-          onChange={async (event) => {
-            setBusy(true);
-            try {
-              await apiClient.put("/integrations/notification-consent/ZALO", {
-                enabled: event.target.checked,
-              });
-              await zalo.refetch();
-            } catch (failure) {
-              setMessage(apiErrorMessage(failure));
-            } finally {
-              setBusy(false);
-            }
-          }}
-        />
-        Cho phép nhận thông báo giao dịch qua Zalo của chủ nhà bằng mẫu được phê
-        duyệt.
-      </label>
       {message && (
-        <p role="status" className="text-xs">
+        <p role="status" className="mt-2 text-xs text-danger">
           {message}
         </p>
       )}

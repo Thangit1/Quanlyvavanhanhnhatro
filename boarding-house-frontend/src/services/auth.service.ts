@@ -39,4 +39,13 @@ export const authService = {
         confirmPassword,
       })
       .then((r) => r.data),
+  changePassword: (payload: {
+    currentPassword: string;
+    newPassword: string;
+    confirmPassword: string;
+    logoutOtherSessions: boolean;
+  }) =>
+    apiClient
+      .post<ApiEnvelope<null>>("/auth/change-password", payload)
+      .then((r) => r.data),
 };

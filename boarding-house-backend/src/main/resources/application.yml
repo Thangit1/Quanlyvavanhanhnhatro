@@ -75,7 +75,7 @@ app:
       ip-limit: ${PASSWORD_RECOVERY_IP_LIMIT:20}
     trusted-cloudflare-proxies: ${TRUSTED_CLOUDFLARE_PROXIES:}
   cors:
-    allowed-origins: ${FRONTEND_URL:http://localhost:3000}
+    allowed-origins: ${FRONTEND_URL:http://localhost:3000,http://127.0.0.1:3000,https://quanlyvavanhanhnhatro-ten.vercel.app}
   ai:
     provider: ${AI_PROVIDER:none}
     api-key: ${AI_API_KEY:}
