@@ -13,7 +13,9 @@ public final class AdminMaintenanceResponses {
                           long inspectionPendingRequests, BigDecimal monthlyCost,
                           BigDecimal averageResolutionHours, BigDecimal onTimeRate) {}
 
-    public record Option(long id, String name, Long parentId, String detail) {}
+    public record Option(long id, String name, Long parentId, String detail, Long propertyId) {
+        public Option(long id,String name,Long parentId,String detail){this(id,name,parentId,detail,null);}
+    }
 
     public record Options(List<Option> properties, List<Option> buildings, List<Option> floors,
                           List<Option> rooms, List<Option> assets, List<Option> technicians) {}

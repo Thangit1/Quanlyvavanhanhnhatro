@@ -39,6 +39,12 @@ public class AdminPropertyController {
     @PostMapping("/buildings/{id}/floors")
     public ResponseEntity<ApiResponse<Created>> createFloor(@AuthenticationPrincipal AuthenticatedUser principal,@PathVariable long id,@Valid @RequestBody SaveFloor request){return ResponseEntity.status(201).body(ApiResponse.success("Thêm tầng thành công.",service.createFloor(principal,id,request)));}
 
+    @PostMapping("/properties/{id}/floors")
+    public ResponseEntity<ApiResponse<Created>> createPropertyFloor(@AuthenticationPrincipal AuthenticatedUser principal,@PathVariable long id,@Valid @RequestBody SavePropertyFloor request){return ResponseEntity.status(201).body(ApiResponse.success("Thêm tầng thành công.",service.createPropertyFloor(principal,id,request)));}
+
+    @PatchMapping("/floors/{id}/number")
+    public ApiResponse<Void> updateFloorNumber(@AuthenticationPrincipal AuthenticatedUser principal,@PathVariable long id,@Valid @RequestBody SaveFloorNumber request){service.updateFloorNumber(principal,id,request);return ApiResponse.success("Đã cập nhật số tầng.",null);}
+
     @GetMapping("/rooms")
     public ApiResponse<RoomList> rooms(@AuthenticationPrincipal AuthenticatedUser principal,@RequestParam(required=false) Long propertyId,@RequestParam(required=false) Long buildingId,@RequestParam(required=false) Long floorId,@RequestParam(required=false) String status,@RequestParam(required=false) String keyword,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size,@RequestParam(required=false) java.math.BigDecimal minimumRent,@RequestParam(required=false) java.math.BigDecimal maximumRent){return ApiResponse.success("Lấy danh sách phòng thành công.",service.listRooms(principal,propertyId,buildingId,floorId,status,keyword,page,size,minimumRent,maximumRent));}
     @GetMapping("/rooms/{id}")

@@ -57,14 +57,19 @@ export function usePropertyMutations(id?: number) {
         adminPropertyService.addBuilding(id!, p),
       onSuccess: refresh,
     }),
+    floorNumber: useMutation({
+      mutationFn: (p: { floorId: number; floorNumber?: number }) =>
+        adminPropertyService.updateFloorNumber(p.floorId, p.floorNumber),
+      onSuccess: refresh,
+    }),
     floor: useMutation({
       mutationFn: (p: {
-        buildingId: number;
+        buildingId?: number;
         code: string;
         name: string;
         floorNumber?: number;
         displayOrder: number;
-      }) => adminPropertyService.addFloor(p.buildingId, p),
+      }) => adminPropertyService.addFloor(id!, p),
       onSuccess: refresh,
     }),
   };

@@ -423,7 +423,11 @@ export function BulkRoomsDialog({
   const buildings =
     options.data?.buildings.filter((b) => b.parentId === property) ?? [];
   const floors =
-    options.data?.floors.filter((f) => f.parentId === building) ?? [];
+    options.data?.floors.filter((f) =>
+      building
+        ? f.parentId === building
+        : !f.parentId && f.propertyId === property,
+    ) ?? [];
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError("");

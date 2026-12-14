@@ -31,6 +31,8 @@ import { apiErrorMessage, normalizeAdminCode } from "@/lib/api-error";
 import { useManagementScope } from "@/providers/management-scope";
 import { RoomDetailSections } from "./property-room-details";
 import type { RoomPayload } from "@/types/admin-property";
+import { PropertyStructureCreateDialog } from "./property-structure";
+import { useAuth } from "@/providers/auth-provider";
 
 const input =
   "w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 focus:border-ring focus:ring-2 focus:ring-ring";
@@ -88,6 +90,12 @@ export function RoomFormPage({ id }: { id?: number }) {
   const searchParams = useSearchParams();
   const selectedProperty = Number(searchParams.get("propertyId")) || undefined;
   const options = usePropertyOptions();
+  const { user } = useAuth();
+  const [structureKind, setStructureKind] = useState<
+    "building" | "floor" | null
+  >(null);
+  const canManageStructure =
+    user?.activeRole === "OWNER" || user?.activeRole === "MANAGER";
   const detail = useAdminRoom(id || 0);
   const mutations = useRoomMutations(id);
   const [form, setForm] = useState<
@@ -148,7 +156,11 @@ export function RoomFormPage({ id }: { id?: number }) {
   const buildings =
     options.data?.buildings.filter((b) => b.parentId === form.propertyId) || [];
   const floors =
-    options.data?.floors.filter((f) => f.parentId === form.buildingId) || [];
+    options.data?.floors.filter((f) =>
+      form.buildingId
+        ? f.parentId === form.buildingId
+        : !f.parentId && f.propertyId === form.propertyId,
+    ) || [];
   const mutation = id ? mutations.update : mutations.create;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -158,6 +170,16 @@ export function RoomFormPage({ id }: { id?: number }) {
     setError("");
     setProgress(0);
     try {
+      if (
+        !options.data?.properties.some((p) => p.id === form.propertyId) ||
+        (form.buildingId && !buildings.some((b) => b.id === form.buildingId)) ||
+        (form.floorId && !floors.some((f) => f.id === form.floorId))
+      ) {
+        setError(
+          "Vị trí phòng không còn thuộc cấu trúc đang chọn. Hãy chọn lại nhà trọ, dãy/tòa và tầng.",
+        );
+        return;
+      }
       const files: File[] = [];
       const items = images.map((item) => {
         if (!item.file) return item.url;
@@ -238,24 +260,53 @@ export function RoomFormPage({ id }: { id?: number }) {
                   }
                 />
               </Field>
-              <Field label="Dãy / tòa (tùy chọn)">
-                <Select
-                  value={form.buildingId || undefined}
-                  placeholder="Không có dãy / tòa"
-                  items={buildings}
-                  onChange={(v) =>
-                    setForm({ ...form, buildingId: v || 0, floorId: 0 })
-                  }
-                />
-              </Field>
-              <Field label="Tầng (tùy chọn)">
-                <Select
-                  value={form.floorId || undefined}
-                  placeholder="Không có tầng"
-                  items={floors}
-                  onChange={(v) => setForm({ ...form, floorId: v || 0 })}
-                />
-              </Field>
+              <div className="space-y-2">
+                <Field label="Dãy / tòa (tùy chọn)">
+                  <Select
+                    value={form.buildingId || undefined}
+                    placeholder="Không có dãy / tòa"
+                    items={buildings}
+                    onChange={(v) =>
+                      setForm({ ...form, buildingId: v || 0, floorId: 0 })
+                    }
+                  />
+                </Field>
+                {canManageStructure && (
+                  <button
+                    type="button"
+                    disabled={!form.propertyId || saving}
+                    onClick={() => setStructureKind("building")}
+                    className="text-sm font-semibold text-primary disabled:opacity-40"
+                  >
+                    + Thêm dãy/tòa
+                  </button>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Field label="Tầng (tùy chọn)">
+                  <Select
+                    value={form.floorId || undefined}
+                    placeholder="Không có tầng"
+                    items={floors}
+                    onChange={(v) => setForm({ ...form, floorId: v || 0 })}
+                  />
+                </Field>
+                {canManageStructure && (
+                  <button
+                    type="button"
+                    disabled={!form.propertyId || saving}
+                    onClick={() => setStructureKind("floor")}
+                    className="text-sm font-semibold text-primary disabled:opacity-40"
+                  >
+                    + Thêm tầng
+                  </button>
+                )}
+                {!form.buildingId && (
+                  <p className="text-xs text-muted-foreground">
+                    Có thể thêm tầng trực tiếp cho nhà trọ hoặc theo dãy/tòa.
+                  </p>
+                )}
+              </div>
               <Field label="Mã phòng *">
                 <input
                   required
@@ -415,6 +466,25 @@ export function RoomFormPage({ id }: { id?: number }) {
             </button>
           </div>
         </form>
+        {structureKind && (
+          <PropertyStructureCreateDialog
+            propertyId={form.propertyId}
+            buildingId={form.buildingId}
+            kind={structureKind}
+            onClose={() => setStructureKind(null)}
+            onCreated={(created) =>
+              setForm((current) =>
+                current.propertyId !== created.propertyId
+                  ? current
+                  : {
+                      ...current,
+                      buildingId: created.buildingId,
+                      floorId: created.kind === "floor" ? created.id : 0,
+                    },
+              )
+            }
+          />
+        )}
         {id && detail.data && <RoomMeterManagement detail={detail.data} />}
       </div>
     </AdminShell>

@@ -81,6 +81,7 @@ export type PropertyDetail = {
   currentRevenue: number;
   outstandingDebt: number;
   buildings: Building[];
+  floors?: Floor[];
   activities: Activity[];
 };
 export type PropertyPayload = {
@@ -96,7 +97,12 @@ export type PropertyPayload = {
   managerId?: number;
   version?: number;
 };
-export type Option = { id: number; label: string; parentId?: number };
+export type Option = {
+  id: number;
+  label: string;
+  parentId?: number | null;
+  propertyId?: number;
+};
 export type Amenity = { id: number; code: string; name: string; icon?: string };
 export type PropertyOptions = {
   contexts?: {

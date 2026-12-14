@@ -2,7 +2,7 @@ export type Party = { id: number; name: string; secondary?: string };
 export type Option = {
   id: number;
   label: string;
-  parentId?: number;
+  parentId?: number | null;
   propertyId?: number;
 };
 export type InvoiceSummary = {

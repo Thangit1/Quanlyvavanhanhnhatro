@@ -1,5 +1,6 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 "use client";
+import { PropertyStructurePanel } from "./property-structure";
 import { PropertyManagersPanel } from "./property-managers-panel";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -9,7 +10,6 @@ import { PropertyRelatedTab } from "./property-room-details";
 import { FormEvent, useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/admin-shell";
 import {
-  EmptyState,
   ErrorState,
   PageLoading,
   StatusBadge,
@@ -231,6 +231,16 @@ export function PropertyFormPage({ id }: { id?: number }) {
           </div>
         </fieldset>
       </form>
+      {id ? (
+        <div className="mx-auto mt-5 max-w-4xl">
+          <PropertyStructurePanel propertyId={id} />
+        </div>
+      ) : (
+        <p className="mx-auto mt-4 max-w-4xl text-sm text-muted-foreground">
+          Dãy/tòa và tầng là tùy chọn. Sau khi lưu nhà trọ, bạn có thể thiết lập
+          cấu trúc tại trang chi tiết hoặc thêm nhanh khi tạo phòng.
+        </p>
+      )}
     </AdminShell>
   );
 }
@@ -259,12 +269,6 @@ export function PropertyDetailPage({ id }: { id: number }) {
   const [tab, setTab] = useState(params.get("tab") ?? "overview");
   const { user } = useAuth();
   const query = useAdminProperty(id);
-  const mutations = usePropertyMutations(id);
-  const [modal, setModal] = useState<"building" | "floor" | null>(null);
-  const [buildingId, setBuildingId] = useState(0);
-  const [code, setCode] = useState("");
-  const [name, setName] = useState("");
-  const [structureError, setStructureError] = useState("");
   if (query.isLoading) return <PageLoading />;
   if (query.isError || !query.data)
     return (
@@ -273,32 +277,6 @@ export function PropertyDetailPage({ id }: { id: number }) {
       </AdminShell>
     );
   const p = query.data;
-  const saveStructure = async () => {
-    setStructureError("");
-    try {
-      if (modal === "building")
-        await mutations.building.mutateAsync({
-          code,
-          name,
-          displayOrder: p.buildings.length + 1,
-        });
-      else
-        await mutations.floor.mutateAsync({
-          buildingId,
-          code,
-          name,
-          floorNumber: undefined,
-          displayOrder: 10,
-        });
-      setModal(null);
-      setCode("");
-      setName("");
-    } catch (requestError) {
-      setStructureError(
-        apiErrorMessage(requestError, "Không thể thêm tòa hoặc tầng."),
-      );
-    }
-  };
   return (
     <AdminShell
       title={p.name}
@@ -406,72 +384,7 @@ export function PropertyDetailPage({ id }: { id: number }) {
               value={formatDate(p.operationStartDate)}
             />
           </section>
-          <section className="surface-card p-5 sm:p-6 ">
-            <div className="flex flex-wrap justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-bold">Cấu trúc tòa và tầng</h2>
-                <p className="text-sm text-muted-foreground">
-                  {p.buildings.length} tòa ·{" "}
-                  {p.buildings.reduce((s, b) => s + b.floors.length, 0)} tầng
-                </p>
-              </div>
-              {user?.activeRole !== "ACCOUNTANT" && (
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => {
-                      setStructureError("");
-                      setModal("building");
-                    }}
-                    className="rounded-xl border px-3 py-2 text-sm font-semibold"
-                  >
-                    + Tòa
-                  </button>
-                  <button
-                    onClick={() => {
-                      setStructureError("");
-                      setBuildingId(p.buildings[0]?.id || 0);
-                      setModal("floor");
-                    }}
-                    disabled={!p.buildings.length}
-                    className="rounded-xl bg-primary hover:bg-primary-hover px-3 py-2 text-sm font-semibold text-white disabled:opacity-40"
-                  >
-                    + Tầng
-                  </button>
-                </div>
-              )}
-            </div>
-            <div className="mt-4 space-y-3">
-              {p.buildings.length === 0 ? (
-                <EmptyState text="Chưa có tòa nhà." />
-              ) : (
-                p.buildings.map((b) => (
-                  <div key={b.id} className="rounded-xl border p-4">
-                    <div className="font-bold">
-                      {b.name}{" "}
-                      <span className="text-xs text-muted-foreground">
-                        ({b.code})
-                      </span>
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {b.floors.map((f) => (
-                        <span
-                          key={f.id}
-                          className="rounded-lg bg-muted px-3 py-2 text-sm"
-                        >
-                          {f.name} · {f.totalRooms} phòng
-                        </span>
-                      ))}
-                      {b.floors.length === 0 && (
-                        <span className="text-sm text-muted-foreground">
-                          Chưa có tầng
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </section>
+          <PropertyStructurePanel propertyId={id} />
           <section className="surface-card p-5 sm:p-6 ">
             <h2 className="font-bold">Hoạt động gần đây</h2>
             <div className="mt-4 space-y-3">
@@ -507,71 +420,6 @@ export function PropertyDetailPage({ id }: { id: number }) {
           <PropertyRelatedTab tab={tab} propertyId={id} />
         )}
       </div>
-      {modal && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-card p-6">
-            <h3 className="text-lg font-bold">
-              Thêm {modal === "building" ? "tòa nhà" : "tầng"}
-            </h3>
-            {modal === "floor" && (
-              <select
-                className={`${input} mt-4`}
-                value={buildingId}
-                onChange={(e) => setBuildingId(Number(e.target.value))}
-              >
-                {p.buildings.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-            )}
-            <input
-              className={`${input} mt-3`}
-              value={code}
-              onChange={(e) => setCode(normalizeAdminCode(e.target.value))}
-              placeholder="Mã"
-            />
-            <input
-              className={`${input} mt-3`}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Tên hiển thị"
-            />
-            {structureError && (
-              <p className="mt-3 rounded-xl bg-danger-muted p-3 text-sm text-danger">
-                {structureError}
-              </p>
-            )}
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                onClick={() => {
-                  setStructureError("");
-                  setModal(null);
-                }}
-                className="rounded-xl border px-4 py-2"
-              >
-                Hủy
-              </button>
-              <button
-                onClick={() => void saveStructure()}
-                disabled={
-                  !code ||
-                  !name ||
-                  (modal === "floor" && !buildingId) ||
-                  mutations.building.isPending ||
-                  mutations.floor.isPending
-                }
-                className="rounded-xl bg-primary hover:bg-primary-hover px-4 py-2 font-semibold text-white disabled:opacity-40"
-              >
-                {mutations.building.isPending || mutations.floor.isPending
-                  ? "Đang lưu..."
-                  : "Lưu"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </AdminShell>
   );
 }

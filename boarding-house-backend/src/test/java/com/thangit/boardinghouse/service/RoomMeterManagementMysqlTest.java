@@ -75,7 +75,7 @@ class RoomMeterManagementMysqlTest {
         assertThat(new BigDecimal(bill.get("electricity_amount").toString())).isEqualByComparingTo("150000");assertThat(new BigDecimal(bill.get("water_amount").toString())).isEqualByComparingTo("30000");
     }
     @Test void assetEditsRetainIdentifiersAndDoNotRewriteSnapshot(){var b=f.booking("0");var repo=new AdminPropertyRepository(f.db);
-        long building=f.insert("INSERT INTO buildings(property_id,code,name) VALUES("+b.property()+",'B','Building')");long floor=f.insert("INSERT INTO floors(building_id,code,name,floor_number) VALUES("+building+",'F1','Floor',1)");
+        long building=f.insert("INSERT INTO buildings(property_id,code,name) VALUES("+b.property()+",'B','Building')");long floor=f.insert("INSERT INTO floors(property_id,building_id,code,name,floor_number) VALUES("+b.property()+","+building+",'F1','Floor',1)");
         long asset=f.insert("INSERT INTO room_assets(room_id,name,quantity,condition_status,note) VALUES("+b.room()+",'Desk',1,'GOOD','Original')");long contract=f.contract(b,"0");long ci=f.inTx(()->f.lifecycle.prepareCheckin(f.owner,new PrepareCheckin(contract,b.booking(),LocalDate.now(),null,null)).id());
         f.run(()->repo.updateRoom(b.room(),new SaveRoom(b.property(),building,floor,"T","Room",null,null,null,new BigDecimal("1000"),BigDecimal.ZERO,2,null,List.of(),List.of(new SaveAsset("Renamed desk",2,"FAIR","Actual condition",asset),new SaveAsset("Chair",1,"GOOD","New")),null)));
         assertThat(repo.roomAssets(b.room())).hasSize(2).anySatisfy(a->{assertThat(a.id()).isEqualTo(asset);assertThat(a.name()).isEqualTo("Renamed desk");assertThat(a.note()).isEqualTo("Actual condition");});

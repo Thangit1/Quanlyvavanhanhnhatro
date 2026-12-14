@@ -150,19 +150,25 @@ export const adminPropertyService = {
     return data.data;
   },
   async addFloor(
-    buildingId: number,
+    propertyId: number,
     payload: {
       code: string;
       name: string;
+      buildingId?: number;
       floorNumber?: number;
       displayOrder: number;
     },
   ) {
     const { data } = await apiClient.post<ApiEnvelope<Created>>(
-      `/admin/buildings/${buildingId}/floors`,
+      `/admin/properties/${propertyId}/floors`,
       payload,
     );
     return data.data;
+  },
+  async updateFloorNumber(floorId: number, floorNumber?: number) {
+    await apiClient.patch(`/admin/floors/${floorId}/number`, {
+      floorNumber: floorNumber ?? null,
+    });
   },
   async rooms(filters: RoomFilters, signal?: AbortSignal) {
     const { data } = await apiClient.get<

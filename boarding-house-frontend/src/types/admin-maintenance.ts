@@ -1,7 +1,8 @@
 export type MaintenanceOption = {
   id: number;
   name: string;
-  parentId?: number;
+  parentId?: number | null;
+  propertyId?: number | null;
   detail?: string;
 };
 export type MaintenanceSummary = {

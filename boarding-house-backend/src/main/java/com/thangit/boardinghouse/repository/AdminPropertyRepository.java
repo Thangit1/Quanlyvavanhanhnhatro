@@ -81,7 +81,7 @@ public class AdminPropertyRepository {
                     WHERE rr.property_id=p.id AND (:financeManager=0 OR EXISTS(SELECT 1 FROM manager_property_capabilities mc WHERE mc.property_id=p.id AND mc.manager_id=:userId AND mc.capability='FINANCE_READ')) AND i.status NOT IN ('PAID','DRAFT','PENDING_REVIEW','CANCELLED')),0) debt
                 FROM properties p LEFT JOIN property_managers pm ON pm.property_id=p.id AND pm.manager_id=(SELECT primary_pm.manager_id FROM property_managers primary_pm WHERE primary_pm.property_id=p.id ORDER BY primary_pm.is_primary DESC,primary_pm.manager_id LIMIT 1)
                 LEFT JOIN users m ON m.id=pm.manager_id LEFT JOIN buildings b ON b.property_id=p.id
-                LEFT JOIN floors f ON f.building_id=b.id LEFT JOIN rooms r ON r.property_id=p.id
+                LEFT JOIN floors f ON f.property_id=p.id LEFT JOIN rooms r ON r.property_id=p.id
                 WHERE %s AND (:status IS NULL OR p.status=:status)
                   AND (:keyword IS NULL OR p.name LIKE CONCAT('%%',:keyword,'%%') OR p.code LIKE CONCAT('%%',:keyword,'%%') OR p.address LIKE CONCAT('%%',:keyword,'%%'))
                 GROUP BY p.id,p.code,p.name,p.type,p.address,p.thumbnail_url,p.status,p.version,m.id,m.full_name
@@ -165,10 +165,31 @@ public class AdminPropertyRepository {
         return jdbc.sql("SELECT property_id FROM buildings WHERE id=:id").param("id", buildingId).query(Long.class).optional();
     }
 
-    public long createFloor(long buildingId, SaveFloor request) {
+    public void lockStructure(long propertyId) {
+        jdbc.sql("SELECT id FROM properties WHERE id=:id FOR UPDATE").param("id",propertyId).query(Long.class).single();
+    }
+    public java.util.Optional<Long> propertyIdForFloor(long floorId) {
+        return jdbc.sql("SELECT property_id FROM floors WHERE id=:id").param("id",floorId).query(Long.class).optional();
+    }
+    public void updateFloorNumber(long floorId,Integer floorNumber) {
+        jdbc.sql("UPDATE floors SET floor_number=:number WHERE id=:id").param("number",floorNumber).param("id",floorId).update();
+    }
+    public boolean buildingExists(long propertyId,String code,String name) {
+        return jdbc.sql("SELECT id FROM buildings WHERE property_id=:p AND (UPPER(code)=UPPER(:code) OR LOWER(TRIM(name))=LOWER(:name)) LIMIT 1 FOR UPDATE")
+            .param("p",propertyId).param("code",code.trim()).param("name",name.trim()).query(Long.class).optional().isPresent();
+    }
+    public boolean floorExists(long propertyId,Long buildingId,String code,String name) {
+        return jdbc.sql("SELECT id FROM floors WHERE property_id=:p AND building_id <=> :b AND (UPPER(code)=UPPER(:code) OR LOWER(TRIM(name))=LOWER(:name)) LIMIT 1 FOR UPDATE")
+            .param("p",propertyId).param("b",buildingId).param("code",code.trim()).param("name",name.trim()).query(Long.class).optional().isPresent();
+    }
+    public List<Floor> propertyFloors(long propertyId) {
+        return jdbc.sql("SELECT f.*,COUNT(r.id) total_rooms,SUM(CASE WHEN r.status IN ('OCCUPIED','NOTICE') THEN 1 ELSE 0 END) occupied_rooms FROM floors f LEFT JOIN rooms r ON r.floor_id=f.id WHERE f.property_id=:p AND f.building_id IS NULL GROUP BY f.id ORDER BY f.display_order,f.name")
+            .param("p",propertyId).query((r,n)->new Floor(r.getLong("id"),r.getString("code"),r.getString("name"),r.getObject("floor_number",Integer.class),r.getInt("display_order"),r.getLong("total_rooms"),r.getLong("occupied_rooms"))).list();
+    }
+    public long createFloor(long propertyId, Long buildingId, SaveFloor request) {
         KeyHolder keys = new GeneratedKeyHolder();
-        jdbc.sql("INSERT INTO floors(building_id,code,name,floor_number,display_order) VALUES(:buildingId,:code,:name,:number,:order)")
-                .param("buildingId", buildingId).param("code", request.code().trim().toUpperCase()).param("name", request.name().trim())
+        jdbc.sql("INSERT INTO floors(property_id,building_id,code,name,floor_number,display_order) VALUES(:propertyId,:buildingId,:code,:name,:number,:order)")
+                .param("propertyId",propertyId).param("buildingId", buildingId).param("code", request.code().trim().toUpperCase()).param("name", request.name().trim())
                 .param("number", request.floorNumber()).param("order", request.displayOrder() == null ? 0 : request.displayOrder()).update(keys,"id");
         return keys.getKey().longValue();
     }
@@ -182,8 +203,8 @@ public class AdminPropertyRepository {
                 .param("userId",userId).query((rs,n)->new Option(rs.getLong("id"),rs.getString("name"),rs.getLong("property_id"))).list();
     }
     public List<Option> floorOptions(long userId, RoleCode role) {
-        return jdbc.sql("SELECT f.id,f.name,f.building_id FROM floors f JOIN buildings b ON b.id=f.building_id JOIN properties p ON p.id=b.property_id WHERE f.status='ACTIVE' AND " + scope(role,"p") + " ORDER BY p.name,b.display_order,f.display_order")
-                .param("userId",userId).query((rs,n)->new Option(rs.getLong("id"),rs.getString("name"),rs.getLong("building_id"))).list();
+        return jdbc.sql("SELECT f.id,f.name,f.building_id,f.property_id FROM floors f LEFT JOIN buildings b ON b.id=f.building_id JOIN properties p ON p.id=f.property_id WHERE f.status='ACTIVE' AND " + scope(role,"p") + " ORDER BY p.name,b.display_order,f.display_order")
+                .param("userId",userId).query((rs,n)->new Option(rs.getLong("id"),rs.getString("name"),rs.getObject("building_id",Long.class),rs.getLong("property_id"))).list();
     }
     public List<Amenity> amenities() {
         return jdbc.sql("SELECT id,code,name,icon FROM amenities ORDER BY name").query((rs,n)->new Amenity(rs.getLong("id"),rs.getString("code"),rs.getString("name"),rs.getString("icon"))).list();
@@ -200,7 +221,7 @@ public class AdminPropertyRepository {
     }
 
     public boolean validHierarchy(long propertyId,Long buildingId,Long floorId) {
-        if (buildingId == null) return floorId == null;
+        if (buildingId == null) return floorId == null || jdbc.sql("SELECT COUNT(*) FROM floors WHERE id=:floor AND property_id=:property AND building_id IS NULL").param("floor",floorId).param("property",propertyId).query(Long.class).single()==1;
         if (floorId == null) return jdbc.sql("SELECT COUNT(*) FROM buildings WHERE id=:building AND property_id=:property")
                 .param("building",buildingId).param("property",propertyId).query(Long.class).single()==1;
         return jdbc.sql("SELECT COUNT(*) FROM floors f JOIN buildings b ON b.id=f.building_id WHERE f.id=:floor AND b.id=:building AND b.property_id=:property")
@@ -215,7 +236,7 @@ public class AdminPropertyRepository {
         jdbc.sql("""
                 INSERT INTO rooms(property_id,building_id,floor_id,building_name,floor_name,code,name,room_type,description,area,monthly_rent,deposit_amount,capacity,status,image_url)
                 SELECT :property,:building,:floor,b.name,f.name,:code,:name,:type,:description,:area,:rent,:deposit,:capacity,'VACANT',:image
-                FROM properties p LEFT JOIN buildings b ON b.id=:building AND b.property_id=p.id LEFT JOIN floors f ON f.id=:floor AND f.building_id=b.id WHERE p.id=:property
+                FROM properties p LEFT JOIN buildings b ON b.id=:building AND b.property_id=p.id LEFT JOIN floors f ON f.id=:floor AND f.property_id=:property AND f.building_id <=> :building WHERE p.id=:property
                 """).param("property",request.propertyId()).param("building",request.buildingId()).param("floor",request.floorId())
                 .param("code",request.code().trim().toUpperCase()).param("name",request.name().trim()).param("type",blank(request.roomType()))
                 .param("description",blank(request.description())).param("area",request.area()).param("rent",request.monthlyRent())
@@ -225,7 +246,7 @@ public class AdminPropertyRepository {
     }
     public int updateRoom(long id,SaveRoom request) {
         var spec=jdbc.sql("""
-                UPDATE rooms r LEFT JOIN buildings b ON b.id=:building AND b.property_id=:property LEFT JOIN floors f ON f.id=:floor AND f.building_id=b.id
+                UPDATE rooms r LEFT JOIN buildings b ON b.id=:building AND b.property_id=:property LEFT JOIN floors f ON f.id=:floor AND f.property_id=:property AND f.building_id <=> :building
                 SET r.property_id=:property,r.building_id=:building,r.floor_id=:floor,r.building_name=b.name,r.floor_name=f.name,
                     r.code=:code,r.name=:name,r.room_type=:type,r.description=:description,r.area=:area,r.monthly_rent=:rent,
                     r.deposit_amount=:deposit,r.capacity=:capacity,r.image_url=:image,r.version=r.version+1

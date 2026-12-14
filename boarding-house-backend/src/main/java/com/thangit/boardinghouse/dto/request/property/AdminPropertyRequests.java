@@ -38,8 +38,21 @@ public final class AdminPropertyRequests {
     public record SaveFloor(
             @NotBlank @Size(max = 30) @Pattern(regexp = "^[A-Za-z0-9_-]+$") String code,
             @NotBlank @Size(max = 100) String name,
-            Integer floorNumber,
+            @Min(value=0,message="Số tầng phải là số nguyên lớn hơn hoặc bằng 0.")
+            @tools.jackson.databind.annotation.JsonDeserialize(using=com.thangit.boardinghouse.common.validation.FloorNumberDeserializer.class) Integer floorNumber,
             @Min(0) Integer displayOrder) {}
+
+    public record SavePropertyFloor(
+            @jakarta.validation.constraints.Positive Long buildingId,
+            @NotBlank @Size(max = 30) @Pattern(regexp = "^[A-Za-z0-9_-]+$") String code,
+            @NotBlank @Size(max = 100) String name,
+            @Min(value=0,message="Số tầng phải là số nguyên lớn hơn hoặc bằng 0.")
+            @tools.jackson.databind.annotation.JsonDeserialize(using=com.thangit.boardinghouse.common.validation.FloorNumberDeserializer.class) Integer floorNumber,
+            @Min(0) Integer displayOrder) {}
+
+    public record SaveFloorNumber(
+            @Min(value=0,message="Số tầng phải là số nguyên lớn hơn hoặc bằng 0.")
+            @tools.jackson.databind.annotation.JsonDeserialize(using=com.thangit.boardinghouse.common.validation.FloorNumberDeserializer.class) Integer floorNumber) {}
 
     public record SaveRoom(
             @NotNull Long propertyId,

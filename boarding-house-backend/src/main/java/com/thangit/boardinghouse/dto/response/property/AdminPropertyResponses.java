@@ -27,8 +27,10 @@ public final class AdminPropertyResponses {
                                  long totalRooms, long occupiedRooms, long vacantRooms, long reservedRooms,
                                  long maintenanceRooms, double occupancyRate, BigDecimal currentRevenue,
                                  BigDecimal outstandingDebt, List<Building> buildings,
-                                 List<Activity> activities) {}
-    public record Option(Long id, String label, Long parentId) {}
+                                 List<Activity> activities, List<Floor> floors) {}
+    public record Option(Long id, String label, Long parentId, Long propertyId) {
+        public Option(Long id,String label,Long parentId){this(id,label,parentId,null);}
+    }
     public record PropertyContext(Long propertyId, Long organizationId, String organizationName, Long areaId, String areaName, List<Manager> managers, boolean canReadFinance, boolean canExport) {}
     public record PropertyOptions(List<Option> properties, List<Option> buildings, List<Option> floors,
                                   List<Amenity> amenities, List<PropertyContext> contexts) {

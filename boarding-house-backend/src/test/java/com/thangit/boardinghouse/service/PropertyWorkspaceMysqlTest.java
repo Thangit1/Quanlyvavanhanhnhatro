@@ -97,7 +97,7 @@ class PropertyWorkspaceMysqlTest {
     @Test void hierarchyAndIntermediateStatusesRemainDistinctInFilters(){
         long p=property();
         long building=f.insert("INSERT INTO buildings(property_id,code,name,display_order) VALUES("+p+",'A','Block A',1)");
-        long floor=f.insert("INSERT INTO floors(building_id,code,name,display_order) VALUES("+building+",'F1','Floor 1',1)");
+        long floor=f.insert("INSERT INTO floors(property_id,building_id,code,name,display_order) VALUES("+p+","+building+",'F1','Floor 1',1)");
         long id=f.inTx(()->service.createRoom(f.owner,room(p,"A101",building,floor))).id();
         f.db.sql("UPDATE rooms SET status='CLEANING' WHERE id=:id").param("id",id).update();
         assertThat(service.listRooms(f.owner,p,building,floor,"CLEANING",null,0,20).page().items()).extracting(r->r.id()).containsExactly(id);

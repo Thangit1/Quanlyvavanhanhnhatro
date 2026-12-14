@@ -36,7 +36,7 @@ public class AdminPropertyServiceImpl implements AdminPropertyService {
         requireProperty(principal,id); Map<String,Object> p=repository.property(id).orElseThrow(()->notFound("Không tìm thấy nhà trọ."));
         PropertyRow stats=repository.properties(principal.id(),principal.activeRole(),string(p,"code"),null,0,20).stream().filter(x->x.id()==id).findFirst().orElseThrow();
         Manager manager=p.get("manager_id")==null?null:new Manager(number(p,"manager_id"),string(p,"manager_name"));
-        return new PropertyDetail(id,string(p,"code"),string(p,"name"),string(p,"type"),string(p,"description"),string(p,"address"),string(p,"phone"),string(p,"email"),date(p,"operation_start_date"),string(p,"thumbnail_url"),manager,string(p,"status"),number(p,"version"),stats.totalRooms(),stats.occupiedRooms(),stats.vacantRooms(),stats.reservedRooms(),stats.maintenanceRooms(),stats.occupancyRate(),stats.currentRevenue(),stats.outstandingDebt(),repository.buildings(id),repository.visibleActivities(id,principal));
+        return new PropertyDetail(id,string(p,"code"),string(p,"name"),string(p,"type"),string(p,"description"),string(p,"address"),string(p,"phone"),string(p,"email"),date(p,"operation_start_date"),string(p,"thumbnail_url"),manager,string(p,"status"),number(p,"version"),stats.totalRooms(),stats.occupiedRooms(),stats.vacantRooms(),stats.reservedRooms(),stats.maintenanceRooms(),stats.occupancyRate(),stats.currentRevenue(),stats.outstandingDebt(),repository.buildings(id),repository.visibleActivities(id,principal),repository.propertyFloors(id));
     }
     @Override @Transactional
     public Created createProperty(AuthenticatedUser principal,SaveProperty request){
@@ -67,18 +67,37 @@ public class AdminPropertyServiceImpl implements AdminPropertyService {
     }
     @Override @Transactional
     public Created createBuilding(AuthenticatedUser principal,long propertyId,SaveBuilding request){
-        requirePropertyWrite(principal,propertyId); long id=repository.createBuilding(propertyId,request);
+        requirePropertyWrite(principal,propertyId); repository.lockStructure(propertyId);
+        if(repository.buildingExists(propertyId,request.code(),request.name()))throw bad("BUILDING_EXISTS","Mã hoặc tên dãy/tòa đã tồn tại trong nhà trọ.");
+        long id=repository.createBuilding(propertyId,request);
         repository.addActivity(propertyId,principal.id(),"BUILDING_CREATED","Đã thêm tòa "+request.name()+".","/admin/properties/"+propertyId);
         return new Created(id,request.code().toUpperCase());
     }
     @Override @Transactional
     public Created createFloor(AuthenticatedUser principal,long buildingId,SaveFloor request){
-        long propertyId=repository.propertyIdForBuilding(buildingId).orElseThrow(()->notFound("Không tìm thấy tòa nhà.")); requirePropertyWrite(principal,propertyId);
-        long id=repository.createFloor(buildingId,request); repository.addActivity(propertyId,principal.id(),"FLOOR_CREATED","Đã thêm tầng "+request.name()+".","/admin/properties/"+propertyId);
+        long propertyId=repository.propertyIdForBuilding(buildingId).orElseThrow(()->notFound("Không tìm thấy tòa nhà."));
+        return createPropertyFloor(principal,propertyId,new SavePropertyFloor(buildingId,request.code(),request.name(),request.floorNumber(),request.displayOrder()));
+    }
+    @Override @Transactional
+    public Created createPropertyFloor(AuthenticatedUser principal,long propertyId,SavePropertyFloor request){
+        requirePropertyWrite(principal,propertyId); repository.lockStructure(propertyId);
+        if(!repository.validHierarchy(propertyId,request.buildingId(),null))throw bad("ROOM_HIERARCHY_INVALID","Dãy/tòa không thuộc nhà trọ đã chọn.");
+        if(repository.floorExists(propertyId,request.buildingId(),request.code(),request.name()))throw bad("FLOOR_EXISTS","Mã hoặc tên tầng đã tồn tại trong phạm vi đang chọn.");
+        long id=repository.createFloor(propertyId,request.buildingId(),new SaveFloor(request.code(),request.name(),request.floorNumber(),request.displayOrder()));
+        repository.addActivity(propertyId,principal.id(),"FLOOR_CREATED","Đã thêm tầng "+request.name()+".","/admin/properties/"+propertyId);
         return new Created(id,request.code().toUpperCase());
     }
     @Override @Transactional(readOnly=true)
     public PropertyOptions options(AuthenticatedUser principal){requireRole(principal);return new PropertyOptions(repository.propertyOptions(principal.id(),principal.activeRole()),repository.buildingOptions(principal.id(),principal.activeRole()),repository.floorOptions(principal.id(),principal.activeRole()),repository.amenities(),repository.propertyContexts(principal.id(),principal.activeRole()));}
+    @Override @Transactional
+    public void updateFloorNumber(AuthenticatedUser principal,long floorId,SaveFloorNumber request){
+        long propertyId=repository.propertyIdForFloor(floorId).orElseThrow(()->notFound("Không tìm thấy tầng."));
+        requirePropertyWrite(principal,propertyId);
+        if(request.floorNumber()!=null&&request.floorNumber()<0)throw bad("FLOOR_NUMBER_INVALID","Số tầng phải là số nguyên lớn hơn hoặc bằng 0.");
+        repository.lockStructure(propertyId);
+        repository.updateFloorNumber(floorId,request.floorNumber());
+        repository.addActivity(propertyId,principal.id(),"FLOOR_NUMBER_UPDATED","Đã cập nhật số tầng.","/admin/properties/"+propertyId);
+    }
     @Override @Transactional(readOnly=true)
     public RoomList listRooms(AuthenticatedUser principal,Long propertyId,Long buildingId,Long floorId,String status,String keyword,int page,int size){
         return listRooms(principal,propertyId,buildingId,floorId,status,keyword,page,size,null,null);

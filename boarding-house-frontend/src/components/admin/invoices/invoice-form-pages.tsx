@@ -91,7 +91,11 @@ export function InvoiceFormPage() {
     );
   const o = options.data;
   const buildings = o.buildings.filter((x) => x.parentId === property),
-    floors = o.floors.filter((x) => x.parentId === building),
+    floors = o.floors.filter((x) =>
+      building
+        ? x.parentId === building
+        : !x.parentId && x.propertyId === property,
+    ),
     rooms = o.rooms.filter(
       (x) => x.propertyId === property && (!floor || x.parentId === floor),
     ),

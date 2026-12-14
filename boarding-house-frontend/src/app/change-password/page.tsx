@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/providers/auth-provider";
 import { accountProvisioningService } from "@/services/account-provisioning.service";
 import { apiErrorMessage } from "@/lib/api-error";
+import { PasswordInput } from "@/components/auth/password-input";
 export default function Page() {
   const { user, isBootstrapping, logout } = useAuth();
   const router = useRouter();
@@ -59,23 +60,27 @@ export default function Page() {
             )}
             <form onSubmit={submit}>
               <fieldset disabled={busy} className="space-y-5">
-                <label className="block space-y-2 text-sm font-semibold">
-                  Mật khẩu khởi tạo / hiện tại
-                  <input
+                <div className="space-y-2 text-sm font-semibold">
+                  <label htmlFor="currentPassword" className="block">
+                    Mật khẩu khởi tạo / hiện tại
+                  </label>
+                  <PasswordInput
+                    id="currentPassword"
                     className={input}
                     name="currentPassword"
-                    type="password"
                     autoComplete="current-password"
                     required
                     maxLength={72}
                   />
-                </label>
-                <label className="block space-y-2 text-sm font-semibold">
-                  Mật khẩu mới
-                  <input
+                </div>
+                <div className="space-y-2 text-sm font-semibold">
+                  <label htmlFor="newPassword" className="block">
+                    Mật khẩu mới
+                  </label>
+                  <PasswordInput
+                    id="newPassword"
                     className={input}
                     name="newPassword"
-                    type="password"
                     autoComplete="new-password"
                     required
                     minLength={8}
@@ -85,18 +90,20 @@ export default function Page() {
                   <span className="block text-xs font-normal text-muted-foreground">
                     Ít nhất 8 ký tự, có chữ hoa, chữ thường và chữ số.
                   </span>
-                </label>
-                <label className="block space-y-2 text-sm font-semibold">
-                  Xác nhận mật khẩu mới
-                  <input
+                </div>
+                <div className="space-y-2 text-sm font-semibold">
+                  <label htmlFor="confirmPassword" className="block">
+                    Xác nhận mật khẩu mới
+                  </label>
+                  <PasswordInput
+                    id="confirmPassword"
                     className={input}
                     name="confirmPassword"
-                    type="password"
                     autoComplete="new-password"
                     required
                     maxLength={72}
                   />
-                </label>
+                </div>
                 <button className="w-full rounded-xl bg-primary hover:bg-primary-hover p-3 text-sm font-bold text-white disabled:opacity-50">
                   {busy
                     ? "Đang đổi mật khẩu..."
