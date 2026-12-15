@@ -57,6 +57,64 @@ class MeterEvidenceMysqlTest {
         System.out.println("V49 -> V50 isolated schema retained: "+schema+" on 13319");
     }
     Map<String,List<Map<String,Object>>> snapshot(){var result=new TreeMap<String,List<Map<String,Object>>>();for(String table:db.sql("SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE'").query(String.class).list())if(!Set.of("flyway_schema_history","meter_evidence_files","meter_evidence_counters").contains(table))result.put(table,db.sql("SELECT * FROM `"+table+"`").query().listOfRows());return result;}
+    @Test void initialInstallationTracksEachTypeInBothOrdersWithoutReplacingOrConfirmingHandover(){
+        for(var order:List.of(List.of("ELECTRICITY","WATER"),List.of("WATER","ELECTRICITY"))){
+            long room=room(property);long invoices=count("invoices"),payments=count("payments");
+            assertThat(meters.management(owner,room)).containsEntry("canInstall",true).containsEntry("installableTypes",List.of("ELECTRICITY","WATER"));
+            long firstId=0;
+            for(int i=0;i<2;i++){
+                String type=order.get(i);var file=upload(room,type,"INITIAL","INSTALLATION");
+                var request=new RoomMeterService.Install(type,"SEQUENTIAL-"+room+"-"+type,new BigDecimal("12.5"),file.code(),"Test physical installation");
+                long id=((Number)run(()->meters.install(owner,room,request)).get("id")).longValue();if(i==0)firstId=id;
+                var state=new RoomMeterService(db,new RoomLifecycleGuard(db)).management(owner,room);
+                assertThat(state).containsEntry("canInstall",i==0).containsEntry("installableTypes",i==0?List.of(order.get(1)):List.of());
+                assertThat(MeterEvidenceService.forEvent(db,eventFor(room))).hasSize(1);
+                assertThat(db.sql("SELECT state FROM meter_evidence_files WHERE id=:id").param("id",file.id()).query(String.class).single()).isEqualTo("BOUND");
+                assertThat(((Number)run(()->meters.install(owner,room,request)).get("id")).longValue()).isEqualTo(id);
+                assertThatThrownBy(()->run(()->meters.install(owner,room,new RoomMeterService.Install(type,"DUPLICATE-"+room+type,BigDecimal.ZERO,"MANUAL","Do not replace")))).isInstanceOf(AuthException.class).hasMessageContaining("Đã có công tơ");
+            }
+            assertThat(db.sql("SELECT current_reading FROM utility_meters WHERE id=:id").param("id",firstId).query(BigDecimal.class).single()).isEqualByComparingTo("12.5");
+            assertThat(db.sql("SELECT COUNT(*) FROM utility_meters WHERE room_id=:id").param("id",room).query(Long.class).single()).isEqualTo(2);
+            assertThat(count("invoices")).isEqualTo(invoices);assertThat(count("payments")).isEqualTo(payments);
+        }
+    }
+    @Test void missingTypeDoesNotOverrideOccupiedRoomOrManagerPermission(){
+        long room=room(property);run(()->meters.install(owner,room,new RoomMeterService.Install("ELECTRICITY","BLOCKED-"+room,BigDecimal.ZERO,"MANUAL","Initial")));
+        db.sql("UPDATE rooms SET status='OCCUPIED' WHERE id=:id").param("id",room).update();
+        assertThat(meters.management(owner,room)).containsEntry("canInstall",false).containsEntry("installableTypes",List.of());
+        assertThatThrownBy(()->run(()->meters.install(owner,room,new RoomMeterService.Install("WATER","BLOCKED-WATER-"+room,BigDecimal.ZERO,"MANUAL","Initial")))).isInstanceOf(AuthException.class);
+        db.sql("UPDATE rooms SET status='VACANT' WHERE id=:id").param("id",room).update();
+        assertThat(meters.management(owner,room)).containsEntry("installableTypes",List.of("WATER"));
+        assertThat(meters.management(accountant,room)).containsEntry("canInstall",false);
+    }
+    /** Real browser + real MySQL/service, test-only HTTP bridge; no application login/session bypass. */
+    @Test @EnabledIfSystemProperty(named="meters.browser",matches="true")
+    void browserSequentialInstallAndReloadWithPersistedData() throws Exception {
+        var current=new java.util.concurrent.atomic.AtomicLong(room(property));
+        var mapper=tools.jackson.databind.json.JsonMapper.builder().build();
+        var server=com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1",0),0);
+        server.createContext("/",exchange->{
+            try{
+                Object result;
+                switch(exchange.getRequestURI().getPath()){
+                    case "/reset" -> {current.set(room(property));result=Map.of("ok",true);}
+                    case "/state" -> result=Map.of("room",Map.of("id",9),"meters",db.sql("SELECT id,meter_type meterType,meter_code meterCode,current_reading currentReading,status FROM utility_meters WHERE room_id=:room ORDER BY id").param("room",current.get()).query().listOfRows(),"meterManagement",meters.management(owner,current.get()));
+                    case "/install" -> {var body=mapper.readTree(exchange.getRequestBody().readAllBytes());result=run(()->meters.install(owner,current.get(),new RoomMeterService.Install(body.get("type").asString(),body.get("code").asString(),new BigDecimal(body.get("reading").asString()),body.get("reference").asString(),body.get("reason").asString())));}
+                    default -> throw new IllegalArgumentException("Unknown test route");
+                }
+                byte[] bytes=mapper.writeValueAsBytes(result);exchange.getResponseHeaders().set("Content-Type","application/json");exchange.sendResponseHeaders(200,bytes.length);exchange.getResponseBody().write(bytes);
+            }catch(Exception failure){byte[] bytes=failure.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);exchange.sendResponseHeaders(409,bytes.length);exchange.getResponseBody().write(bytes);}finally{exchange.close();}
+        });
+        server.start();
+        Process process=null;
+        try{
+            var builder=new ProcessBuilder("node","scripts/room-meters-browser.test.cjs").directory(java.nio.file.Path.of("../boarding-house-frontend").toFile()).inheritIO();
+            builder.environment().put("ROOM_METERS_LIVE_BRIDGE","http://127.0.0.1:"+server.getAddress().getPort());
+            builder.environment().put("ROOM_METERS_BROWSER_PATH","C:/Program Files/Google/Chrome/Application/chrome.exe");
+            process=builder.start();assertThat(process.waitFor(150,TimeUnit.SECONDS)).isTrue();assertThat(process.exitValue()).isZero();
+            assertThat(db.sql("SELECT COUNT(*) FROM utility_meters WHERE room_id=:room").param("room",current.get()).query(Long.class).single()).isEqualTo(2);
+        }finally{if(process!=null&&process.isAlive())process.destroyForcibly();server.stop(0);}
+    }
     byte[] picture(String format){try{var out=new ByteArrayOutputStream();ImageIO.write(new BufferedImage(4,3,BufferedImage.TYPE_INT_RGB),format,out);return out.toByteArray();}catch(Exception e){throw new IllegalStateException(e);}}
     MockMultipartFile image(){return new MockMultipartFile("file","meter.png","image/png",picture("png"));}
     MeterEvidenceService.Evidence upload(AuthenticatedUser p,long room,String type,String purpose,String stage,String key,MockMultipartFile file){return uploadTx.execute(status->{try{return evidence.upload(p,room,type,purpose,stage,key,file);}catch(java.io.IOException e){throw new IllegalStateException(e);}});}

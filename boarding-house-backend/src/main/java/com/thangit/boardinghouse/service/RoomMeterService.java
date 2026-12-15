@@ -25,7 +25,7 @@ public class RoomMeterService {
   var installed=db.sql("SELECT meter_type FROM utility_meters WHERE room_id=:id").param("id",room).query(String.class).list();
   String blocked=blockedReason(room,target);
   var allowed=permission&&blocked==null?List.of("ELECTRICITY","WATER").stream().filter(type->!installed.contains(type)).toList():List.<String>of();
-  var out=new LinkedHashMap<String,Object>();out.put("installableTypes",allowed);out.put("canInstall",!allowed.isEmpty());out.put("reason",!permission?"Cần Owner hoặc Manager được giao quyền phê duyệt hợp đồng.":blocked!=null?blocked:allowed.isEmpty()?"Phòng đã có công tơ. Thay thế theo quy trình tháo/lắp có chứng từ.":null);
+  var out=new LinkedHashMap<String,Object>();out.put("installableTypes",allowed);out.put("canInstall",!allowed.isEmpty());out.put("reason",!permission?"Cần Owner hoặc Manager được giao quyền phê duyệt hợp đồng.":blocked!=null?blocked:allowed.isEmpty()?"Phòng đã đăng ký cả công tơ điện và nước. Thay thế theo quy trình tháo/lắp có chứng từ.":null);
   out.put("events",staff?db.sql("SELECT e.id,m.meter_type,e.old_code,e.new_code,e.old_reading,e.new_reading,e.removed_reading,e.reason,e.evidence_reference,e.occurred_at,u.full_name actor_name FROM utility_meter_events e JOIN utility_meters m ON m.id=e.meter_id JOIN users u ON u.id=e.actor_id WHERE m.room_id=:id ORDER BY e.occurred_at DESC,e.id DESC").param("id",room).query().listOfRows():List.of());for(var event:(List<Map<String,Object>>)out.get("events"))event.put("evidenceFiles",MeterEvidenceService.forEvent(db,((Number)event.get("id")).longValue()));return out;
  }
  private String blockedReason(long room,Map<String,Object> target){

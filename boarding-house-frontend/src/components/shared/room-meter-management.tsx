@@ -59,10 +59,20 @@ export function RoomMeterManagement({ detail: d }: { detail: RoomDetail }) {
         })}
       </div>
       {d.meterManagement?.canInstall ? (
-        <InitialRoomMeterForm
-          roomId={d.room.id}
-          installableTypes={d.meterManagement.installableTypes}
-        />
+        <div className="space-y-2">
+          <p className="text-sm text-secondary-foreground">
+            Có thể lắp công tơ còn thiếu:{" "}
+            {d.meterManagement.installableTypes
+              .map((type) => (type === "ELECTRICITY" ? "điện" : "nước"))
+              .join(", ")}
+            .
+          </p>
+          <InitialRoomMeterForm
+            key={d.room.id}
+            roomId={d.room.id}
+            installableTypes={d.meterManagement.installableTypes}
+          />
+        </div>
       ) : (
         <p className="text-sm text-secondary-foreground">
           {d.meterManagement?.reason ??

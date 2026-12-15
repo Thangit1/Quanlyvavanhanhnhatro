@@ -5,9 +5,16 @@ const { RoomAssetsEditor } = require("assets"),
   { RoomMeterManagement } = require("management"),
   { ContractMeterReadiness } = require("readiness");
 function App() {
+  const persisted = JSON.parse(
+    localStorage.getItem("meter-fixture") || '{"meters":[],"events":[]}',
+  );
   const [assets, setAssets] = React.useState([]),
-    [meters, setMeters] = React.useState([]),
-    [events, setEvents] = React.useState([]);
+    [meters, setMeters] = React.useState(persisted.meters),
+    [events, setEvents] = React.useState(persisted.events);
+  const [liveDetail, setLiveDetail] = React.useState(window.initialLiveDetail);
+  React.useEffect(() => {
+    localStorage.setItem("meter-fixture", JSON.stringify({ meters, events }));
+  }, [meters, events]);
   window.assetDrafts = assets;
   window.roomDetail = {
     room: { id: 9 },
@@ -21,7 +28,14 @@ function App() {
       events,
     },
   };
+  if (liveDetail) window.roomDetail = liveDetail;
   window.refreshMeters = async () => {
+    if (window.liveMeters) {
+      const response = await fetch("/live/state");
+      if (!response.ok) throw Error("Live state failed");
+      setLiveDetail(await response.json());
+      return;
+    }
     const call = window.calls.at(-1);
     if (!call) return;
     setMeters((old) => [
@@ -77,4 +91,10 @@ function App() {
   );
 }
 window.calls = [];
-createRoot(document.getElementById("root")).render(React.createElement(App));
+(async () => {
+  if (window.liveMeters) {
+    const response = await fetch("/live/state");
+    window.initialLiveDetail = await response.json();
+  }
+  createRoot(document.getElementById("root")).render(React.createElement(App));
+})();

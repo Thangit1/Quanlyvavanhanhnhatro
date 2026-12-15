@@ -5,6 +5,7 @@ import {
   adminPropertyService,
   type PropertySave,
   type RoomSave,
+  type InitialMeterInstall,
 } from "@/services/admin-property.service";
 import type { PropertyFilters, RoomFilters } from "@/types/admin-property";
 export function useAdminProperties(filters: PropertyFilters) {
@@ -103,6 +104,11 @@ export function useRoomMutations(id?: number) {
     if (id) await client.invalidateQueries({ queryKey: ["admin-room"] });
   };
   return {
+    installMeter: useMutation({
+      mutationFn: (p: InitialMeterInstall) =>
+        adminPropertyService.installRoomMeter(id!, p),
+      onSuccess: refresh,
+    }),
     bulk: useMutation({
       mutationFn: adminPropertyService.bulkRooms,
       onSuccess: refresh,

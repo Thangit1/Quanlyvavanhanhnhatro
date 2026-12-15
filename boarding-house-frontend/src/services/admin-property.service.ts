@@ -15,6 +15,13 @@ import type {
 } from "@/types/admin-property";
 
 type Created = { id: number; code: string };
+export type InitialMeterInstall = {
+  type: string;
+  code: string;
+  reading: number;
+  reference: string;
+  reason: string;
+};
 export type PropertySave = PropertyPayload & {
   imageFile?: File;
   onImageProgress?: (percent: number) => void;
@@ -174,6 +181,13 @@ export const adminPropertyService = {
     const { data } = await apiClient.get<
       ApiEnvelope<{ summary: RoomSummary; page: PageData<RoomRow> }>
     >("/admin/rooms", { params: filters, signal });
+    return data.data;
+  },
+  async installRoomMeter(id: number, payload: InitialMeterInstall) {
+    const { data } = await apiClient.post<ApiEnvelope<{ id: number }>>(
+      `/admin/rooms/${id}/meters`,
+      payload,
+    );
     return data.data;
   },
   async room(id: number, signal?: AbortSignal) {

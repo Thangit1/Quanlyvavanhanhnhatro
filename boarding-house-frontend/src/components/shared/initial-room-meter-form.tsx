@@ -2,8 +2,7 @@
 import { MeterEvidenceInput } from "./meter-evidence";
 import { FormInput } from "@/components/ui/number-input";
 import { useState, type FormEvent } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { apiClient } from "@/services/api-client";
+import { useRoomMutations } from "@/hooks/use-admin-properties";
 import { useAuth } from "@/providers/auth-provider";
 import { apiErrorMessage } from "@/lib/api-error";
 
@@ -15,7 +14,8 @@ export function InitialRoomMeterForm({
   installableTypes?: string[];
 }) {
   const { user } = useAuth();
-  const client = useQueryClient();
+  const { installMeter } = useRoomMutations(roomId);
+  const [savedVersion, setSavedVersion] = useState(0);
   const [meterType, setMeterType] = useState(
     installableTypes?.[0] ?? "ELECTRICITY",
   );
@@ -42,15 +42,15 @@ export function InitialRoomMeterForm({
     setError("");
     setSuccess("");
     try {
-      await apiClient.post(`/admin/rooms/${roomId}/meters`, {
-        type: form.get("type"),
-        code: form.get("code"),
+      await installMeter.mutateAsync({
+        type: String(form.get("type")),
+        code: String(form.get("code")),
         reading: Number(form.get("reading")),
-        reference: form.get("reference"),
-        reason: form.get("reason"),
+        reference: String(form.get("reference")),
+        reason: String(form.get("reason")),
       });
-      await client.invalidateQueries();
-      setOpen(false);
+      setSavedVersion((version) => version + 1);
+      setOpen(true);
       setSuccess(
         "Đã lắp công tơ. Chỉ số bàn giao vẫn cần kiểm tra thực tế; chưa xác nhận bàn giao.",
       );
@@ -71,12 +71,14 @@ export function InitialRoomMeterForm({
       </button>
       {open && (
         <form
+          key={`${roomId}-${currentType}-${savedVersion}`}
           onSubmit={(event) => void submit(event)}
           className="grid gap-3 rounded-xl border border-border bg-muted p-4 text-sm"
         >
           <p>
-            Chỉ dùng khi chưa có đồng hồ và phòng chưa có người sử dụng. Thay
-            đồng hồ đang dùng phải theo quy trình tháo/lắp theo kỳ.
+            Chỉ dùng cho loại công tơ chưa được đăng ký và phòng chưa có người
+            sử dụng. Thay đồng hồ đang dùng phải theo quy trình tháo/lắp theo
+            kỳ.
           </p>
           <label>
             Loại
@@ -120,7 +122,11 @@ export function InitialRoomMeterForm({
             disabled={busy}
             onBusyChange={setEvidenceBusy}
           />
-          <button disabled={busy || evidenceBusy} className="btn-primary">
+          <button
+            type="submit"
+            disabled={busy || evidenceBusy}
+            className="btn-primary"
+          >
             {busy ? "Đang lưu..." : "Ghi nhận lắp đặt"}
           </button>
         </form>
