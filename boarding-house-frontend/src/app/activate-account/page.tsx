@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { apiClient } from "@/services/api-client";
+import { authService } from "@/services/auth.service";
 import { apiErrorMessage } from "@/lib/api-error";
+import axios from "axios";
 
 export default function ActivateAccountPage() {
   const [token, setToken] = useState("");
@@ -14,13 +15,22 @@ export default function ActivateAccountPage() {
   const lock = useRef(false);
   const readToken = useRef(false);
   useEffect(() => {
-    if (readToken.current) return;
-    readToken.current = true;
-    const raw =
-      new URLSearchParams(window.location.hash.slice(1)).get("token") || "";
-    window.history.replaceState(null, "", window.location.pathname);
-    // Token stays only in component memory; the URL fragment never reaches the server or referrer.
-    setToken(raw);
+    const capture = () => {
+      if (readToken.current && !window.location.hash) return;
+      readToken.current = true;
+      const raw =
+        new URLSearchParams(window.location.hash.slice(1)).get("token") || "";
+      window.history.replaceState(null, "", window.location.pathname);
+      // Memory only; also accept an email link opened into this existing tab.
+      setToken(raw);
+      setPassword("");
+      setConfirm("");
+      setError("");
+      setDone(false);
+    };
+    capture();
+    window.addEventListener("hashchange", capture);
+    return () => window.removeEventListener("hashchange", capture);
   }, []);
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -34,21 +44,26 @@ export default function ActivateAccountPage() {
           "Không có liên kết kích hoạt. Vui lòng mở email mới nhất hoặc yêu cầu chủ nhà gửi lại.",
         );
       if (password !== confirm) throw Error("Mật khẩu xác nhận không khớp.");
-      await apiClient.post("/auth/password-setup", {
-        token,
-        newPassword: password,
-        confirmPassword: confirm,
-      });
+      if (
+        !/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,72}$/.test(password) ||
+        new TextEncoder().encode(password).length > 72
+      )
+        throw Error(
+          "Mật khẩu cần 8–72 ký tự, có chữ hoa, chữ thường và chữ số, tối đa 72 byte.",
+        );
+      await authService.setupPassword(token, password, confirm);
       setToken("");
       setPassword("");
       setConfirm("");
       setDone(true);
     } catch (e) {
       setError(
-        apiErrorMessage(
-          e,
-          "Không thể thiết lập mật khẩu. Liên kết có thể đã dùng hoặc hết hạn.",
-        ),
+        e instanceof Error && !axios.isAxiosError(e)
+          ? e.message
+          : apiErrorMessage(
+              e,
+              "Không thể thiết lập mật khẩu. Vui lòng thử lại hoặc kiểm tra kết nối.",
+            ),
       );
     } finally {
       lock.current = false;
@@ -67,7 +82,7 @@ export default function ActivateAccountPage() {
               thuê để xem hợp đồng chờ xác nhận.
             </p>
             <Link
-              href="/login"
+              href="/login?switchAccount=1"
               className="inline-block rounded-xl bg-primary px-5 py-3 font-semibold text-white"
             >
               Đến trang đăng nhập

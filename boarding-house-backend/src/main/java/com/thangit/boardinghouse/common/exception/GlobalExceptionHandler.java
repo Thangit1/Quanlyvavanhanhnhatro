@@ -40,7 +40,10 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AuthException.class)
     public ResponseEntity<ApiErrorResponse> handleAuth(AuthException exception) {
-        return ResponseEntity.status(exception.status()).body(
+        var response = ResponseEntity.status(exception.status());
+        if (exception.status() == org.springframework.http.HttpStatus.TOO_MANY_REQUESTS && exception.retryAfterSeconds() != null)
+            response.header("Retry-After", Long.toString(exception.retryAfterSeconds()));
+        return response.body(
                 ApiErrorResponse.of(exception.getMessage(), exception.code(), List.of()));
     }
 

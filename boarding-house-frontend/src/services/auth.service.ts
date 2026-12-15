@@ -1,4 +1,8 @@
-import { apiClient, ApiEnvelope } from "@/services/api-client";
+import {
+  apiClient,
+  publicAuthClient,
+  ApiEnvelope,
+} from "@/services/api-client";
 import type {
   AuthUser,
   LoginData,
@@ -24,7 +28,7 @@ export const authService = {
       token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
     ),
   forgotPassword: (email: string) =>
-    apiClient
+    publicAuthClient
       .post<ApiEnvelope<null>>("/auth/forgot-password", { email })
       .then((r) => r.data),
   resetPassword: (
@@ -32,8 +36,20 @@ export const authService = {
     newPassword: string,
     confirmPassword: string,
   ) =>
-    apiClient
+    publicAuthClient
       .post<ApiEnvelope<null>>("/auth/reset-password", {
+        token,
+        newPassword,
+        confirmPassword,
+      })
+      .then((r) => r.data),
+  setupPassword: (
+    token: string,
+    newPassword: string,
+    confirmPassword: string,
+  ) =>
+    publicAuthClient
+      .post<ApiEnvelope<null>>("/auth/password-setup", {
         token,
         newPassword,
         confirmPassword,

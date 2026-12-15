@@ -90,7 +90,8 @@ public class PlatformDefaults {
             if (own.settings().containsKey(key)) settings.put(key, own.settings().get(key));
         // Chưa có dòng cấu hình = bật sẵn; chủ nhà đã tắt nhóm này thì giữ tắt.
         boolean enabled = own.status().equals("NOT_CONFIGURED") || own.enabled();
-        String environment = kind.equals("PAYMENT") ? get("PLATFORM_PAYMENT_ENVIRONMENT", "TEST") : "TEST";
+        String environment = kind.equals("PAYMENT") ? get("PLATFORM_PAYMENT_ENVIRONMENT", "TEST")
+                : kind.equals("EMAIL") ? get("PLATFORM_EMAIL_ENVIRONMENT", env.acceptsProfiles(org.springframework.core.env.Profiles.of("prod", "production")) ? "PRODUCTION" : "TEST") : "TEST";
         return new Config(own.owner(), kind, provider(kind), environment, enabled, settings, "PLATFORM", own.version());
     }
 

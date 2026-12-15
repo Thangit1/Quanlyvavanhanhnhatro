@@ -1,34 +1,29 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useScopedQuery } from "@/hooks/use-scoped-query";
-import { apiClient, type ApiEnvelope } from "@/services/api-client";
+import axios from "axios";
+import { contractDeliveryService } from "@/services/contract-delivery.service";
+import { deliveryErrorLabel, resendRemaining } from "@/lib/contract-delivery";
 import { apiErrorMessage } from "@/lib/api-error";
-type Delivery = {
-  id: number;
-  channel: string;
-  status: string;
-  result_code?: string;
-  source_key: string;
-};
-type State = {
-  businessEmailEnabled: boolean;
-  contractStatus: string;
-  contractUrl: string;
-  deliveries: Delivery[];
-  submissionErrors: { description: string }[];
-};
 export function ContractDeliveryStatus({ contractId }: { contractId: number }) {
   const query = useScopedQuery({
     queryKey: ["contract-delivery", contractId],
-    queryFn: async ({ signal }) =>
-      (
-        await apiClient.get<ApiEnvelope<State>>(
-          `/admin/contracts/${contractId}/delivery`,
-          { signal },
-        )
-      ).data.data,
+    queryFn: ({ signal }) => contractDeliveryService.status(contractId, signal),
   });
+  const [now, setNow] = useState(() => Date.now());
+  const [limitedUntil, setLimitedUntil] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const remaining = resendRemaining(
+    Math.max(
+      limitedUntil,
+      (query.dataUpdatedAt ?? 0) + (query.data?.resendAfterSeconds ?? 0) * 1000,
+    ),
+    Math.max(now, query.dataUpdatedAt ?? 0),
+  );
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const key = useRef("");
@@ -37,8 +32,8 @@ export function ContractDeliveryStatus({ contractId }: { contractId: number }) {
     QUEUED: "Chờ gửi",
     SCHEDULED: "Đã lên lịch",
     DISPATCHING: "Đang gửi",
-    SENT: "Máy chủ email đã chấp nhận",
-    DELIVERED: "Đã có trong hộp thông báo",
+    SENT: "Đã gửi",
+    DELIVERED: "Đã thông báo",
     FAILED: "Chưa gửi được",
     UNKNOWN: "Chưa xác định — kiểm tra hộp thư trước khi gửi lại",
     CANCELLED: "Đã hủy do trạng thái thay đổi",
@@ -76,6 +71,11 @@ export function ContractDeliveryStatus({ contractId }: { contractId: number }) {
             Đã lưu bản nháp, chưa gửi hợp đồng: {e.description}
           </p>
         ))}
+      <p className="text-xs text-secondary-foreground">
+        Trạng thái “Đã gửi” nghĩa là máy chủ SMTP đã chấp nhận, chưa xác minh
+        email đã vào hộp thư. Email vẫn phải tuân theo giới hạn người nhận của
+        môi trường kiểm thử.
+      </p>
       <ul className="space-y-2 text-sm">
         {data.deliveries.map((d) => (
           <li
@@ -95,7 +95,7 @@ export function ContractDeliveryStatus({ contractId }: { contractId: number }) {
             <span>
               {labels[d.status] || d.status}
               {d.result_code && d.status === "FAILED"
-                ? ` (${d.result_code})`
+                ? ` · ${deliveryErrorLabel(d.result_code)}`
                 : ""}
             </span>
           </li>
@@ -121,7 +121,16 @@ export function ContractDeliveryStatus({ contractId }: { contractId: number }) {
         {data.contractStatus === "PENDING_CONFIRMATION" && (
           <button
             type="button"
-            disabled={busy || !data.businessEmailEnabled}
+            disabled={
+              busy ||
+              !data.businessEmailEnabled ||
+              remaining > 0 ||
+              data.deliveries.some(
+                (d) =>
+                  ["QUEUED", "SCHEDULED", "DISPATCHING"].includes(d.status) &&
+                  d.channel === "EMAIL",
+              )
+            }
             className="rounded-xl bg-primary px-4 py-2 text-white disabled:opacity-50"
             onClick={async () => {
               if (lock.current) return;
@@ -130,25 +139,44 @@ export function ContractDeliveryStatus({ contractId }: { contractId: number }) {
               setMessage("");
               key.current ||= crypto.randomUUID();
               try {
-                await apiClient.post(
-                  `/admin/contracts/${contractId}/delivery/resend`,
-                  {},
-                  { headers: { "Idempotency-Key": key.current } },
-                );
+                await contractDeliveryService.resend(contractId, key.current);
+                setLimitedUntil(0);
                 key.current = "";
                 await query.refetch();
                 setMessage(
                   "Đã kiểm tra yêu cầu gửi lại. Xem trạng thái thực tế ở trên; không tạo thêm hợp đồng hoặc tài khoản.",
                 );
               } catch (e) {
-                setMessage(apiErrorMessage(e));
+                if (axios.isAxiosError(e) && e.response?.status === 429) {
+                  const retry = Number(e.response.headers?.["retry-after"]);
+                  setLimitedUntil(
+                    Date.now() +
+                      (Number.isFinite(retry) && retry > 0 ? retry : 60) * 1000,
+                  );
+                  setNow(Date.now());
+                  const refreshed = await query.refetch();
+                  if (
+                    !refreshed.isError &&
+                    refreshed.data?.resendAfterSeconds !== undefined
+                  ) {
+                    setLimitedUntil(
+                      Date.now() +
+                        Math.max(0, refreshed.data.resendAfterSeconds) * 1000,
+                    );
+                  }
+                  setMessage(deliveryErrorLabel("CONTRACT_RESEND_LIMIT"));
+                } else setMessage(apiErrorMessage(e));
               } finally {
                 lock.current = false;
                 setBusy(false);
               }
             }}
           >
-            {busy ? "Đang ghi yêu cầu…" : "Gửi lại email"}
+            {busy
+              ? "Đang ghi yêu cầu…"
+              : remaining > 0
+                ? `Gửi lại sau ${remaining} giây`
+                : "Gửi lại email"}
           </button>
         )}
       </div>

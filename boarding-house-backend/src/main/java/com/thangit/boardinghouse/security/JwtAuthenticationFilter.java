@@ -19,6 +19,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final LiveSessionVerifier sessions;
     public JwtAuthenticationFilter(JwtService jwtService,LiveSessionVerifier sessions) { this.jwtService = jwtService;this.sessions=sessions; }
 
+    @Override protected boolean shouldNotFilter(HttpServletRequest request) {
+        // These POST endpoints authenticate their own emailed token (or accept a
+        // recovery request), never the unrelated account open in this browser.
+        return "POST".equals(request.getMethod()) && java.util.Set.of("/api/auth/password-setup", "/api/auth/forgot-password", "/api/auth/reset-password").contains(request.getRequestURI());
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {

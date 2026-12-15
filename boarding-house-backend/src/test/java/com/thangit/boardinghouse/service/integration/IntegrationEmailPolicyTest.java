@@ -33,6 +33,7 @@ class IntegrationEmailPolicyTest {
                         "fromName","SmartHome AI","username","sender@test.invalid","authentication",true,
                         "tlsMode","STARTTLS"),"CONFIGURED",0);
         doReturn(sender).when(adapters).mail(config);
+        doNothing().when(adapters).validate(config); // No DNS/SMTP network calls in unit tests.
     }
 
     @Test void productionMetadataCannotBypassLocalRecipientLimit() {
@@ -40,6 +41,7 @@ class IntegrationEmailPolicyTest {
         assertThat(result.code()).isEqualTo("TEST_RECIPIENT_NOT_ALLOWED");
         verify(sender,never()).send(any(MimeMessage.class));
     }
+    @Test void invalidRecipientFailsPreflightWithoutAnySmtpSend(){assertThat(adapters.emailPreflight(config,"not-a-mailbox","Test",false).code()).isEqualTo("EMAIL_ADDRESS_INVALID");verify(sender,never()).send(any(MimeMessage.class));}
 
     @Test void businessEmailSwitchStopsWorkerBeforeAnyDatabaseOrProviderIo() {
         var database = mock(org.springframework.jdbc.core.simple.JdbcClient.class);

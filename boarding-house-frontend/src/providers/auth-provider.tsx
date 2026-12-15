@@ -7,7 +7,7 @@ import {
   useMemo,
   useState,
 } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import axios from "axios";
 import { authErrorMessage } from "@/services/auth-error";
 import { authService } from "@/services/auth.service";
@@ -18,6 +18,7 @@ import {
   getAccessToken,
   resetApiSession,
   currentSessionEpoch,
+  isPublicTokenPage,
 } from "@/services/api-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { clearSessionCache } from "@/services/session-cache";
@@ -39,6 +40,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isBootstrapping, setBootstrapping] = useState(true);
   const [sessionWarning, setSessionWarning] = useState<string | null>(null);
   const router = useRouter();
+  const publicTokenPage = isPublicTokenPage(usePathname());
   const queries = useQueryClient();
   const clearSession = useCallback(() => {
     resetApiSession();
@@ -47,25 +49,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setSessionWarning(null);
   }, [queries]);
   useEffect(() => {
+    if (publicTokenPage) return;
     let active = true;
     refreshAccessToken()
-      .then(() => authService.me())
-      .then((value) => active && setUser(value))
+      .then(() =>
+        active && !isPublicTokenPage(window.location.pathname)
+          ? authService.me()
+          : null,
+      )
+      .then((value) => active && value && setUser(value))
       .catch(() => {
-        if (active) clearSession();
+        if (active && !isPublicTokenPage(window.location.pathname))
+          clearSession();
       })
       .finally(() => active && setBootstrapping(false));
     return () => {
       active = false;
     };
-  }, [clearSession]);
+  }, [clearSession, publicTokenPage]);
   useEffect(() => {
     const expired = () => {
+      if (isPublicTokenPage(window.location.pathname)) return;
       clearSession();
       router.replace("/login?reason=expired");
     };
     window.addEventListener("auth:expired", expired);
     const passwordRequired = () => {
+      if (isPublicTokenPage(window.location.pathname)) return;
       setUser((value) =>
         value ? { ...value, mustChangePassword: true } : value,
       );
@@ -92,10 +102,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (
       user?.mustChangePassword &&
+      !publicTokenPage &&
+      !isPublicTokenPage(window.location.pathname) &&
+      !(
+        window.location.pathname === "/login" &&
+        new URLSearchParams(window.location.search).get("switchAccount") === "1"
+      ) &&
       window.location.pathname !== "/change-password"
     )
       router.replace("/change-password");
-  }, [user, router]);
+  }, [user, router, publicTokenPage]);
   const login = useCallback(
     async (payload: LoginPayload) => {
       clearSession();
@@ -152,8 +168,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const value = useMemo(
     () => ({
-      user,
-      isBootstrapping,
+      user: publicTokenPage ? null : user,
+      isBootstrapping: publicTokenPage ? false : isBootstrapping,
       login,
       logout,
       refreshUser,
@@ -168,11 +184,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       refreshUser,
       clearSession,
       sessionWarning,
+      publicTokenPage,
     ],
   );
   return (
     <AuthContext.Provider value={value}>
-      {sessionWarning && (
+      {sessionWarning && !publicTokenPage && (
         <div
           role="status"
           className="border-b bg-amber-50 px-4 py-3 text-sm text-amber-900"

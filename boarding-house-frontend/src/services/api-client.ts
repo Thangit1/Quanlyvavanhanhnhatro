@@ -4,6 +4,18 @@ import axios, {
   InternalAxiosRequestConfig,
 } from "axios";
 
+export function isPublicTokenPage(pathname: string | null | undefined) {
+  return ["/activate-account", "/forgot-password", "/reset-password"].includes(
+    pathname?.replace(/\/$/, "") ?? "",
+  );
+}
+export function isPublicAuthPage(pathname: string | null | undefined) {
+  return (
+    isPublicTokenPage(pathname) ||
+    ["/login", "/register"].includes(pathname?.replace(/\/$/, "") ?? "")
+  );
+}
+
 const baseURL =
   process.env.NEXT_PUBLIC_API_BASE_URL ??
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/v1\/?$/, "") ??
@@ -83,6 +95,19 @@ export function refreshAccessToken(): Promise<string> {
   return refreshPromise;
 }
 
+// Email-token endpoints are independent of the signed-in user's session/epoch.
+// No JWT interceptor, refresh, rotation, expiry event or session cache mutation.
+export const publicAuthClient = axios.create({
+  baseURL,
+  timeout: 10_000,
+  withCredentials: false,
+  headers: {
+    Accept: "application/json",
+    "Content-Type": "application/json",
+    "X-Auth-Request": "1",
+  },
+});
+
 apiClient.interceptors.request.use(async (config) => {
   const scoped = config as RetryConfig;
   if (
@@ -92,6 +117,13 @@ apiClient.interceptors.request.use(async (config) => {
     throw new CanceledError("Session changed");
   scoped._sessionEpoch = sessionEpoch;
   if (!config.url?.startsWith("/auth/") && config.url !== "/v1/health") {
+    if (
+      typeof window !== "undefined" &&
+      isPublicTokenPage(window.location?.pathname)
+    )
+      throw new CanceledError(
+        "Business request suspended on public authentication page",
+      );
     // Bootstrap/rotation may still be restoring the in-memory token.
     if (!accessToken && refreshPromise) await refreshPromise;
     if (scoped._sessionEpoch !== sessionEpoch)
@@ -134,6 +166,13 @@ apiClient.interceptors.response.use(
       return Promise.reject(new CanceledError("Session changed"));
     const isAuthEndpoint =
       config?.url?.startsWith("/auth/") || config?.url === "/v1/health";
+    // A private request started before navigation must not redirect or clear the
+    // owner's session after the email-token screen has taken over.
+    if (
+      typeof window !== "undefined" &&
+      isPublicTokenPage(window.location?.pathname)
+    )
+      return Promise.reject(error);
     if (
       error.response?.status === 403 &&
       (error.response.data as { errorCode?: string } | undefined)?.errorCode ===

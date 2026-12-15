@@ -4,7 +4,7 @@ spring:
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
   mail:
-    # SPRING_MAIL_HOST enables the SMTP sender used by contract onboarding.
+    # System SMTP (password recovery). Business email resolves Integration Center owner/platform settings.
     port: 587
     username: ${MAIL_USERNAME:}
     password: ${MAIL_PASSWORD:}

@@ -111,6 +111,9 @@ public class EmailService {
             return result("ERROR", "EMAIL_ADDRESS_INVALID", null, false);
         } catch (Exception error) { return failure(error); }
     }
+    public static boolean validAddress(String value) {
+        try { address(value); return true; } catch (jakarta.mail.internet.AddressException invalid) { return false; }
+    }
     private static void address(String value) throws jakarta.mail.internet.AddressException {
         if (value == null || value.isBlank() || control(value))
             throw new jakarta.mail.internet.AddressException("Invalid mailbox");

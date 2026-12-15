@@ -50,7 +50,11 @@ export function LoginForm() {
     defaultValues: { email: "", password: "", requestedRole: "OWNER" },
   });
   useEffect(() => {
-    if (!isBootstrapping && user)
+    if (
+      !isBootstrapping &&
+      user &&
+      new URLSearchParams(window.location.search).get("switchAccount") !== "1"
+    )
       router.replace(
         user.mustChangePassword
           ? "/change-password"

@@ -6,10 +6,8 @@ import { Brand } from "@/components/auth/brand";
 import { PasswordInput } from "@/components/auth/password-input";
 import { authService } from "@/services/auth.service";
 import { authErrorMessage } from "@/services/auth-error";
-import { useAuth } from "@/providers/auth-provider";
 
 export default function ResetPasswordPage() {
-  const { discardSession, isBootstrapping } = useAuth();
   const [token, setToken] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -55,7 +53,6 @@ export default function ResetPasswordPage() {
         password,
         confirmation,
       );
-      discardSession();
       setMessage(result.message);
       setToken("");
       setPassword("");
@@ -108,16 +105,14 @@ export default function ResetPasswordPage() {
               onChange={(e) => setConfirmation(e.target.value)}
             />
             <button
-              disabled={
-                isBootstrapping || loading || !/^[A-Za-z0-9_-]{43}$/.test(token)
-              }
+              disabled={loading || !/^[A-Za-z0-9_-]{43}$/.test(token)}
               className="h-12 w-full rounded-xl bg-primary font-bold text-white disabled:opacity-60"
             >
               {loading ? "Đang lưu…" : "Lưu mật khẩu mới"}
             </button>
           </form>
         )}
-        <Link href="/login" className="mt-6 block text-link">
+        <Link href="/login?switchAccount=1" className="mt-6 block text-link">
           Quay lại đăng nhập
         </Link>
         <Link href="/forgot-password" className="mt-3 block text-link">

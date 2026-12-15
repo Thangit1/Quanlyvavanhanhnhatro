@@ -15,6 +15,7 @@ import org.springframework.mock.env.MockEnvironment;
 
 /** Mặc định nền tảng: chủ nhà chưa cấu hình dùng được AI/VNPay bằng khóa trong .env; dữ liệu cũ không bị đổi. */
 class PlatformDefaultsTest {
+    @Test void platformEmailEnvironmentFollowsServerProfileAndExplicitTestOverride(){var env=platformEnv();assertThat(new PlatformDefaults(env).merge(notConfigured("EMAIL")).environment()).isEqualTo("TEST");env.setActiveProfiles("prod");assertThat(new PlatformDefaults(env).merge(notConfigured("EMAIL")).environment()).isEqualTo("PRODUCTION");env.setProperty("PLATFORM_EMAIL_ENVIRONMENT","TEST");assertThat(new PlatformDefaults(env).merge(notConfigured("EMAIL")).environment()).isEqualTo("TEST");}
     static MockEnvironment platformEnv() {
         return new MockEnvironment()
                 .withProperty("PLATFORM_AI_PROVIDER", "gemini")

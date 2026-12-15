@@ -29,6 +29,12 @@ class EmailServiceUnitTest {
         service = new EmailService(sender, "sender@test.invalid", "SmartHome AI", "test@test.invalid", false);
     }
 
+    @Test void passwordRecoveryRetainsSystemSenderAndOwnRecipientFenceWhenBusinessIsOff(){
+        assertThat(service.canSendRecovery()).isTrue();
+        assertThat(service.sendRecoveryEmail("test@test.invalid","Khôi phục","Nội dung thử").accepted()).isTrue();
+        assertThat(service.sendRecoveryEmail("other@test.invalid","Khôi phục","Nội dung thử").code()).isEqualTo("TEST_RECIPIENT_NOT_ALLOWED");
+        verify(sender,times(1)).send(any(MimeMessage.class));
+    }
     @Test void vietnameseHtmlIsUtf8AndMultipleRecipientsArePrivate() throws Exception {
         var enabled = new EmailService(sender, "sender@test.invalid", "Nhà trọ", "", true);
         var result = enabled.sendHtmlEmail(List.of("a@test.invalid", "b@test.invalid"),

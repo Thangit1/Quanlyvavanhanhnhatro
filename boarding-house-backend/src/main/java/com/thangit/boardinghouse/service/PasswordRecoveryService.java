@@ -16,6 +16,14 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class PasswordRecoveryService {
+    public enum UnavailableReason { RECOVERY_DISABLED, SYSTEM_SMTP_NOT_CONFIGURED, SYSTEM_SMTP_CREDENTIALS_MISSING, FRONTEND_URL_INVALID }
+    public static final class RecoveryUnavailableException extends AuthException {
+        private final UnavailableReason reason;
+        public RecoveryUnavailableException(UnavailableReason reason) {
+            super(HttpStatus.SERVICE_UNAVAILABLE,"PASSWORD_RECOVERY_UNAVAILABLE","Dịch vụ khôi phục mật khẩu hiện chưa sẵn sàng. Vui lòng thử lại sau hoặc liên hệ quản trị viên.");this.reason=reason;
+        }
+        public UnavailableReason reason(){return reason;}
+    }
     public static final String REQUEST_MESSAGE = "Nếu tài khoản hợp lệ, hướng dẫn đặt lại mật khẩu sẽ được gửi đến email của bạn.";
     private final JdbcClient db;
     private final TransactionTemplate tx;
@@ -46,9 +54,8 @@ public class PasswordRecoveryService {
                     && uri.getRawFragment() == null && ("https".equals(uri.getScheme())
                     || ("http".equals(uri.getScheme()) && Set.of("localhost", "127.0.0.1", "[::1]").contains(uri.getHost())));
         } catch (IllegalArgumentException invalid) { validUrl = false; }
-        if (!enabled || sender == null || !sender.canSendRecovery() || !validUrl)
-            throw new AuthException(HttpStatus.SERVICE_UNAVAILABLE, "PASSWORD_RECOVERY_UNAVAILABLE",
-                    "Dịch vụ khôi phục mật khẩu hiện chưa sẵn sàng. Vui lòng thử lại sau hoặc liên hệ quản trị viên.");
+        UnavailableReason reason=!enabled?UnavailableReason.RECOVERY_DISABLED:sender==null?UnavailableReason.SYSTEM_SMTP_NOT_CONFIGURED:!sender.canSendRecovery()?UnavailableReason.SYSTEM_SMTP_CREDENTIALS_MISSING:!validUrl?UnavailableReason.FRONTEND_URL_INVALID:null;
+        if(reason!=null)throw new RecoveryUnavailableException(reason);
         return sender;
     }
 
@@ -113,6 +120,10 @@ public class PasswordRecoveryService {
 
     /** Claimed once across workers. SMTP runs AFTER commit; no automatic retry of uncertain delivery. */
     public boolean dispatchOne() {
+        if(!enabled)return false;
+        // Idle polling must not demand SMTP or spam configuration failures. A
+        // blocked transport leaves pending jobs untouched, before claim/token.
+        if(!db.sql("SELECT EXISTS(SELECT 1 FROM password_recovery_mail WHERE status='PENDING' AND created_at>UTC_TIMESTAMP(6)-INTERVAL 15 MINUTE)").query(Boolean.class).single())return false;
         EmailService sender = transport();
         Dispatch message = tx.execute(status -> {
             var candidates = db.sql("SELECT id,user_id FROM password_recovery_mail WHERE status='PENDING' AND created_at>UTC_TIMESTAMP(6)-INTERVAL 15 MINUTE ORDER BY id LIMIT 1").query().listOfRows();

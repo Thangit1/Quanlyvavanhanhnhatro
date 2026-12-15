@@ -24,6 +24,10 @@ function load(file) {
         return load("types/contract-onboarding.ts");
       if (name === "@/lib/contract-services")
         return load("lib/contract-services.ts");
+      if (name === "@/lib/contract-document")
+        return load("lib/contract-document.ts");
+      if (name === "./contract-document")
+        return load("components/shared/contract-document.tsx");
       if (name === "@/lib/format")
         return { formatDate: String, formatCurrency: String };
       return require(name);

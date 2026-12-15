@@ -11,7 +11,9 @@ import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import static org.mockito.Mockito.*;
+import com.thangit.boardinghouse.service.integration.*;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -43,13 +45,21 @@ class Prompt17WorkflowHttpTest {
     @Autowired CommunicationJobs jobs;@Autowired ContractDeliveryService deliveries;@Autowired InitialPasswordService setup;
     @Autowired ContractOnboardingService onboarding;@Autowired DepositLedgerService ledger;@Autowired RentalLifecycleService lifecycle;
     @Autowired RoomLifecycleGuard guard;@Autowired EmailService mail;
+    @MockitoSpyBean IntegrationCenter businessCenter;
+    @MockitoSpyBean IntegrationAdapters businessAdapters;
     @Autowired AccountProvisioningService provisioning;@Autowired DepositTransferService transfers;
     final HttpClient http=HttpClient.newHttpClient();final List<Map<String,Object>> evidence=Collections.synchronizedList(new ArrayList<>());
     String owner,accountant,tenant,rawSetup,email;long main,user,property,room,deposit;Map<String,Object> mainRequest;
     record Place(long property,long room){}
+    IntegrationCenter missingCenter(){var c=mock(IntegrationCenter.class);when(c.config(anyLong(),eq("EMAIL"))).thenAnswer(call->new IntegrationCenter.Config(call.getArgument(0),"EMAIL","SMTP","TEST",false,Map.of(),"NOT_CONFIGURED",0));return c;}
     String base(){return "http://127.0.0.1:"+port+"/api";}
     String key(){return UUID.randomUUID().toString();}
     @BeforeAll void accounts()throws Exception{
+        // This opt-in Mailpit suite keeps SMTP isolated; never uses owner/environment credentials.
+        doAnswer(call -> new IntegrationCenter.Config(call.getArgument(0),"EMAIL","SMTP","TEST",true,Map.of(),"CONFIGURED",1)).when(businessCenter).config(anyLong(),eq("EMAIL"));
+        doReturn(true).when(businessAdapters).complete(any());
+        doReturn(null).when(businessAdapters).emailPreflight(any(),anyString(),anyString(),anyBoolean());
+        doAnswer(call -> { var r=mail.sendEmail(call.getArgument(1,String.class),call.getArgument(2,String.class),call.getArgument(3,String.class)); return new IntegrationAdapters.Outcome(r.status(),r.code(),r.reference(),Map.of("retryable",r.retryable())); }).when(businessAdapters).sendEmail(any(),anyString(),anyString(),anyString(),anyString(),anyBoolean());
         for(var e:Map.of(1,"OWNER",2,"MANAGER",3,"ACCOUNTANT",4,"OWNER").entrySet())f.db.sql("INSERT IGNORE INTO user_roles(user_id,role_id) SELECT :id,id FROM roles WHERE code=:role").param("id",e.getKey()).param("role",e.getValue()).update();
         f.db.sql("UPDATE users SET password_hash=:hash WHERE id IN(1,2,3,4)").param("hash",passwords.encode(PASSWORD)).update();
         f.db.sql("UPDATE accountant_profiles SET can_record_payment=TRUE WHERE user_id=3").update();owner=login("p03-1@test.invalid",PASSWORD,"OWNER");accountant=login("p03-3@test.invalid",PASSWORD,"ACCOUNTANT");
@@ -138,7 +148,7 @@ class Prompt17WorkflowHttpTest {
     }
     @Test @Order(10) void missingSmtpCanBeRetriedWithoutNewContractOrAccount()throws Exception{
         drain();String address="retry-"+key()+"@test.invalid";long c=create(place(),address),u=tenantUser(c);
-        var missing=new ContractDeliveryService(f.db,guard,setup,new StaticListableBeanFactory().getBeanProvider(EmailService.class),true,"http://127.0.0.1:13000");
+        var missing=new ContractDeliveryService(f.db,guard,setup,missingCenter(),businessAdapters,true,"http://127.0.0.1:13000");
         worker.contractDelivery(missing);try{drain();}finally{worker.contractDelivery(deliveries);}
         assertThat(status(c)).isEqualTo("PENDING_CONFIRMATION");assertThat(f.db.sql("SELECT COUNT(*) FROM communication_deliveries WHERE source_id=:id AND channel='EMAIL' AND status='FAILED' AND result_code='SMTP_NOT_CONFIGURED'").param("id",c).query(Long.class).single()).isEqualTo(2);
         String key=key();call("POST","/admin/contracts/"+c+"/delivery/resend",owner,Map.of(),key,200);call("POST","/admin/contracts/"+c+"/delivery/resend",owner,Map.of(),key,200);drain();activation(address);
@@ -182,7 +192,7 @@ class Prompt17WorkflowHttpTest {
     }
     @Test @Order(15) void businessMailOffDoesNotIssueTokenOrLoseContract()throws Exception{
         long c=create(place(),"disabled-"+key()+"@test.invalid");var delivery=f.db.sql("SELECT * FROM communication_deliveries WHERE source_id=:id AND source_key LIKE 'ONBOARD:ACTIVATE:%' AND channel='EMAIL'").param("id",c).query().singleRow();
-        var disabled=new ContractDeliveryService(f.db,guard,setup,new StaticListableBeanFactory(Map.of("email",mail)).getBeanProvider(EmailService.class),false,"http://127.0.0.1:13000");
+        var disabled=new ContractDeliveryService(f.db,guard,setup,businessCenter,businessAdapters,false,"http://127.0.0.1:13000");
         assertThat(disabled.send(delivery).code()).isEqualTo("BUSINESS_EMAIL_DISABLED");assertThat(f.db.sql("SELECT token_hash FROM account_password_setups WHERE user_id=:id").param("id",tenantUser(c)).query(String.class).optional()).isEmpty();assertThat(status(c)).isEqualTo("PENDING_CONFIRMATION");
     }
     @Test @Order(16) void preexistingLinkedTenantIsReusedWithoutPasswordResetOrActivation()throws Exception{

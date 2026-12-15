@@ -16,7 +16,14 @@ export function apiErrorMessage(
     return "Yêu cầu quá thời gian chờ. Kiểm tra kết nối rồi thử lại.";
   if (!error.response)
     return "Không thể kết nối backend. Kiểm tra kết nối và trạng thái máy chủ.";
+  if (error.response.status === 429)
+    return "Bạn thao tác quá nhanh. Vui lòng chờ hết thời gian giới hạn trước khi thử lại.";
   const body = error.response?.data;
+  if (
+    error.response.status === 405 ||
+    (body?.errorCode ?? body?.code) === "METHOD_NOT_ALLOWED"
+  )
+    return "Endpoint không hỗ trợ phương thức yêu cầu này. Kiểm tra URL, phương thức POST và phiên bản Backend đang chạy.";
   const fieldMessages = (Array.isArray(body?.errors) ? body.errors : [])
     .map((item) =>
       typeof item?.message === "string" ? item.message.trim() : "",

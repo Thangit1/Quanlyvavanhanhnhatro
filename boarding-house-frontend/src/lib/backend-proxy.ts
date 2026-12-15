@@ -134,6 +134,7 @@ export async function proxyBackend(
       "content-type",
       "content-disposition",
       "retry-after",
+      "allow",
       "x-request-id",
     ])
       if (upstream.headers.has(key))

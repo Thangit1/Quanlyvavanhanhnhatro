@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { serviceMethods } from "@/lib/contract-services";
+import { ContractDocument } from "./contract-document";
+import { parseContractDocument } from "@/lib/contract-document";
 import { CheckCircle2, Circle, FileCheck2 } from "lucide-react";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import {
   onboardingStageLabel,
   type OnboardingDetail,
@@ -22,6 +23,9 @@ export function ContractConfirmationProgress({
   const [opened, setOpened] = useState(false);
   const [read, setRead] = useState(false);
   const p = d.progress;
+  const readable =
+    !!d.contractVersion &&
+    parseContractDocument(String(d.contractVersion.content ?? "")).readable;
   return (
     <div id="contract-content" className="scroll-mt-6 space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -120,71 +124,10 @@ export function ContractConfirmationProgress({
               Đọc đầy đủ nội dung hợp đồng · Phiên bản{" "}
               {String(d.contractVersion.version)}
             </summary>
-            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-              <div>
-                <dt>Thời hạn thuê</dt>
-                <dd>
-                  {formatDate(String(d.draft.start_date))} –{" "}
-                  {formatDate(String(d.draft.end_date))}
-                </dd>
-              </div>
-              <div>
-                <dt>Giá thuê / tháng</dt>
-                <dd>
-                  {d.monthlyRent === null
-                    ? "Cần đối soát"
-                    : formatCurrency(d.monthlyRent)}
-                </dd>
-              </div>
-              <div>
-                <dt>Tiền cọc phải thu</dt>
-                <dd>{formatCurrency(Number(d.draft.deposit_amount))}</dd>
-              </div>
-              <div>
-                <dt>Báo trước chấm dứt</dt>
-                <dd>{String(d.draft.notice_period_days)} ngày</dd>
-              </div>
-            </dl>
-            <div className="mt-3 space-y-1 text-sm">
-              {d.utilityRates.map((rate) => (
-                <p key={String(rate.code)}>
-                  {String(rate.name)}: {formatCurrency(Number(rate.unit_price))}
-                  /{String(rate.unit)} ·{" "}
-                  {rate.calculation_method === "METER" ? "Công tơ" : "Định mức"}
-                </p>
-              ))}
-              {d.services.map((service, i) => (
-                <p key={i}>
-                  {String(service.name)}:{" "}
-                  {formatCurrency(Number(service.unit_price))} ·{" "}
-                  {serviceMethods[
-                    service.calculation_method as keyof typeof serviceMethods
-                  ] ?? String(service.calculation_method)}{" "}
-                  · {String(service.quantity ?? 1)}{" "}
-                  {String(service.unit ?? "tháng")}
-                  {service.status === "INACTIVE" && " · Không áp dụng"}
-                  {service.description && (
-                    <span className="block whitespace-pre-wrap">
-                      {String(service.description)}
-                    </span>
-                  )}
-                  {service.note && (
-                    <span className="block whitespace-pre-wrap text-muted-foreground">
-                      {String(service.note)}
-                    </span>
-                  )}
-                </p>
-              ))}
-              {d.terms.map((term, i) => (
-                <div key={i} className="pt-2">
-                  <h3 className="font-semibold">{String(term.title)}</h3>
-                  <p className="whitespace-pre-wrap">{String(term.content)}</p>
-                </div>
-              ))}
-            </div>
-            <pre className="mt-4 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-card p-3 text-xs">
-              {String(d.contractVersion.content)}
-            </pre>
+            <ContractDocument
+              version={d.contractVersion}
+              confirmations={d.contractConfirmations}
+            />
           </details>
           {!p.contentCurrent && (
             <p role="alert" className="text-sm text-warning">
@@ -209,7 +152,7 @@ export function ContractConfirmationProgress({
                   <input
                     type="checkbox"
                     checked={read}
-                    disabled={!opened || busy}
+                    disabled={!opened || busy || !readable}
                     onChange={(e) => setRead(e.target.checked)}
                   />
                   Tôi đã mở, đọc đầy đủ nội dung và đồng ý với phiên bản hợp
@@ -222,7 +165,7 @@ export function ContractConfirmationProgress({
                 )}
                 <button
                   type="button"
-                  disabled={!opened || !read || busy}
+                  disabled={!opened || !read || busy || !readable}
                   className="min-h-11 rounded-xl bg-blue-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-40"
                   onClick={() => {
                     if (

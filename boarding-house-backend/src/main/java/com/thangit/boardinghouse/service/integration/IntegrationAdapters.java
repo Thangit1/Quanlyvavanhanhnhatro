@@ -32,12 +32,20 @@ public class IntegrationAdapters {
     int port(Config c){try{return Integer.parseInt(c.text("port"));}catch(Exception e){throw invalid("SMTP_PORT_INVALID");}}
     JavaMailSenderImpl mail(Config c){validate(c);var mail=new JavaMailSenderImpl();mail.setHost(c.text("host"));mail.setPort(port(c));mail.setDefaultEncoding("UTF-8");mail.setUsername(c.text("username"));mail.setPassword(secret(c,"PASSWORD"));var properties=mail.getJavaMailProperties();properties.setProperty("mail.smtp.auth",Boolean.toString(c.bool("authentication")));properties.setProperty("mail.smtp.starttls.enable",Boolean.toString(c.text("tlsMode").equals("STARTTLS")));properties.setProperty("mail.smtp.starttls.required",Boolean.toString(c.text("tlsMode").equals("STARTTLS")));properties.setProperty("mail.smtp.ssl.enable",Boolean.toString(c.text("tlsMode").equals("SSL")));properties.setProperty("mail.smtp.ssl.checkserveridentity","true");for(String key:List.of("connectiontimeout","timeout","writetimeout"))properties.setProperty("mail.smtp."+key,"5000");return mail;}
     public boolean testRecipient(Config c,String recipient){if(recipient==null||!recipient.matches("[^\\s<>@]+@[^\\s<>@]+\\.[^\\s<>@]+"))return false;String allowed=environment.getProperty("INTEGRATION_TEST_RECIPIENTS","")+","+environment.getProperty("MAIL_TEST_RECIPIENT","");return Arrays.stream(allowed.split(",")).map(String::trim).anyMatch(recipient::equalsIgnoreCase);}
-    public Outcome sendEmail(Config c,String recipient,String title,String body,String key,boolean test){
+    /** No SMTP send. Also used before issuing a one-time activation token. */
+    public Outcome emailPreflight(Config c,String recipient,String title,boolean test){
+        if(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive())return new Outcome("ERROR","SMTP_REQUIRES_COMMITTED_TRANSACTION",null,Map.of());
         if(!c.enabled()||!complete(c))return new Outcome("NOT_CONFIGURED","EMAIL_NOT_CONFIGURED",null,Map.of());
+        if(!EmailService.validAddress(recipient))return new Outcome("ERROR","EMAIL_ADDRESS_INVALID",null,Map.of());
         boolean local=environment.acceptsProfiles(org.springframework.core.env.Profiles.of("local","dev"));
         if((test||local||!c.environment().equals("PRODUCTION"))&&!testRecipient(c,recipient))
             return new Outcome("ERROR","TEST_RECIPIENT_NOT_ALLOWED",null,Map.of());
         if(title==null||title.length()>200||title.contains("\r")||title.contains("\n"))throw invalid("EMAIL_TITLE_INVALID");
+        validate(c);
+        return null;
+    }
+    public Outcome sendEmail(Config c,String recipient,String title,String body,String key,boolean test){
+        var blocked=emailPreflight(c,recipient,title,test);if(blocked!=null)return blocked;
         var result=EmailService.sendConfigured(mail(c),c.text("fromEmail"),c.text("fromName"),
                 List.of(recipient==null?"":recipient),
                 (test||!c.environment().equals("PRODUCTION")?"[SmartHome AI - TEST] ":"")+title,body,false,key);
