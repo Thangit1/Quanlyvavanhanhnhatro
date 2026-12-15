@@ -1,4 +1,5 @@
 "use client";
+import { MeterEvidenceInput, MeterEvidenceHistory } from "./meter-evidence";
 import { CurrencyInput, NumberInput } from "@/components/ui/number-input";
 
 import { useRef, useState } from "react";
@@ -34,6 +35,9 @@ export function ContractOnboardingPanel({
 }) {
   const { user } = useAuth();
   const client = useQueryClient();
+  const [evidenceReset, setEvidenceReset] = useState(0);
+  const [selectedMeter, setSelectedMeter] = useState(0);
+  const [evidenceBusy, setEvidenceBusy] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const actionInFlight = useRef(false);
@@ -61,6 +65,7 @@ export function ContractOnboardingPanel({
       if (put) await apiClient.put(`${base}/${path}`, payload);
       else await apiClient.post(`${base}/${path}`, payload);
       await client.invalidateQueries();
+      if (path === "meter-events") setEvidenceReset((value) => value + 1);
       return true;
     } catch (e) {
       setError(apiErrorMessage(e));
@@ -84,6 +89,8 @@ export function ContractOnboardingPanel({
     );
   const d = query.data,
     ci = d.checkin;
+  const replacementMeter =
+    d.meters.find((meter) => Number(meter.id) === selectedMeter) ?? d.meters[0];
   function confirm(path: string, v: Row) {
     void act(path, { version: Number(v.version), contentHash: v.content_hash });
   }
@@ -544,6 +551,7 @@ export function ContractOnboardingPanel({
               className="mt-3 space-y-3"
               onSubmit={(e) => {
                 e.preventDefault();
+                if (evidenceBusy) return;
                 const f = new FormData(e.currentTarget);
                 void act("meter-events", {
                   meterId: Number(f.get("meter")),
@@ -554,7 +562,16 @@ export function ContractOnboardingPanel({
                 });
               }}
             >
-              <select required name="meter" className={input}>
+              <select
+                required
+                name="meter"
+                disabled={busy || evidenceBusy}
+                value={String(replacementMeter?.id ?? "")}
+                onChange={(event) =>
+                  setSelectedMeter(Number(event.target.value))
+                }
+                className={input}
+              >
                 {d.meters.map((m) => (
                   <option key={String(m.id)} value={String(m.id)}>
                     {String(m.meter_type)} · {String(m.meter_code)} ·{" "}
@@ -585,19 +602,20 @@ export function ContractOnboardingPanel({
                 placeholder="Lý do thay/reset"
                 className={input}
               />
-              <input
-                required
-                name="reference"
-                maxLength={500}
-                placeholder="Mã biên bản/ảnh đồng hồ"
-                className={input}
+              <MeterEvidenceInput
+                key={`${evidenceReset}:${replacementMeter?.id}:${replacementMeter?.meter_code}`}
+                roomId={Number(d.context.room_id)}
+                type={String(replacementMeter?.meter_type ?? "ELECTRICITY")}
+                purpose="ONBOARDING"
+                disabled={busy}
+                onBusyChange={setEvidenceBusy}
               />
               <p className="text-xs">
                 Biên bản bàn giao cũ cần được xác nhận lại nếu thông tin đồng hồ
                 thay đổi. Thay đồng hồ sau nhận phòng cần đối soát các đoạn sử
                 dụng trước khi lập hóa đơn.
               </p>
-              <button disabled={busy} className={button}>
+              <button disabled={busy || evidenceBusy} className={button}>
                 Lưu sự kiện đồng hồ
               </button>
             </form>
@@ -653,6 +671,7 @@ export function ContractOnboardingPanel({
           Xác nhận bàn giao thực tế và hoàn tất nhận phòng
         </button>
       )}
+      {staff && <MeterEvidenceHistory roomId={Number(d.context.room_id)} />}
       {ci?.status === "COMPLETED" && (
         <p className="text-sm text-success">
           Đã hoàn tất nhận phòng · {String(ci.actual_checkin_at)}

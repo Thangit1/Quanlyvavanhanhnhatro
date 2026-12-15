@@ -1,4 +1,5 @@
 "use client";
+import { MeterEvidenceInput } from "./meter-evidence";
 import { FormInput } from "@/components/ui/number-input";
 import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -15,10 +16,18 @@ export function InitialRoomMeterForm({
 }) {
   const { user } = useAuth();
   const client = useQueryClient();
+  const [meterType, setMeterType] = useState(
+    installableTypes?.[0] ?? "ELECTRICITY",
+  );
+  const [evidenceBusy, setEvidenceBusy] = useState(false);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const currentType =
+    installableTypes?.includes(meterType) || !installableTypes
+      ? meterType
+      : (installableTypes[0] ?? meterType);
   if (
     !user ||
     !["OWNER", "MANAGER"].includes(user.activeRole) ||
@@ -27,6 +36,7 @@ export function InitialRoomMeterForm({
     return null;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy || evidenceBusy) return;
     const form = new FormData(event.currentTarget);
     setBusy(true);
     setError("");
@@ -70,7 +80,13 @@ export function InitialRoomMeterForm({
           </p>
           <label>
             Loại
-            <select name="type" className="ml-2 rounded-lg border p-2">
+            <select
+              name="type"
+              value={currentType}
+              disabled={busy || evidenceBusy}
+              onChange={(e) => setMeterType(e.target.value)}
+              className="ml-2 rounded-lg border p-2"
+            >
               {(installableTypes ?? ["ELECTRICITY", "WATER"]).map((type) => (
                 <option key={type} value={type}>
                   {type === "ELECTRICITY" ? "Điện" : "Nước"}
@@ -81,7 +97,6 @@ export function InitialRoomMeterForm({
           {[
             { name: "code", label: "Mã đồng hồ", type: "text" },
             { name: "reading", label: "Chỉ số lúc lắp", type: "number" },
-            { name: "reference", label: "Mã biên bản / ảnh lắp", type: "text" },
             { name: "reason", label: "Lý do và căn cứ lắp đặt", type: "text" },
           ].map((field) => (
             <label key={field.name} className="grid gap-1">
@@ -97,7 +112,15 @@ export function InitialRoomMeterForm({
               />
             </label>
           ))}
-          <button disabled={busy} className="btn-primary">
+          <MeterEvidenceInput
+            key={currentType}
+            roomId={roomId}
+            type={currentType}
+            purpose="INITIAL"
+            disabled={busy}
+            onBusyChange={setEvidenceBusy}
+          />
+          <button disabled={busy || evidenceBusy} className="btn-primary">
             {busy ? "Đang lưu..." : "Ghi nhận lắp đặt"}
           </button>
         </form>

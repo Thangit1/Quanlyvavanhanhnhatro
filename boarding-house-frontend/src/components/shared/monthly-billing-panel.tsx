@@ -1,4 +1,5 @@
 "use client";
+import { MeterEvidenceInput, MeterEvidenceHistory } from "./meter-evidence";
 import { NumberInput, CurrencyInput } from "@/components/ui/number-input";
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -44,6 +45,9 @@ export function MonthlyBillingPanel({
 }) {
   const { user } = useAuth(),
     client = useQueryClient();
+  const [evidenceReset, setEvidenceReset] = useState(0);
+  const [meterType, setMeterType] = useState("");
+  const [evidenceBusy, setEvidenceBusy] = useState(false);
   const [period, setPeriod] = useState(
     () =>
       initialPeriod ??
@@ -92,6 +96,7 @@ export function MonthlyBillingPanel({
     try {
       await apiClient.post(`${base}/${path}`, payload);
       await client.invalidateQueries();
+      if (path === "meter-replacements") setEvidenceReset((value) => value + 1);
     } catch (e) {
       setError(apiErrorMessage(e));
     } finally {
@@ -103,6 +108,12 @@ export function MonthlyBillingPanel({
     return new FormData(e.currentTarget);
   }
   const d = query.data;
+  const replacementType =
+    meterType ||
+    String(
+      d?.rates.find((rate) => rate.calculation_method === "METER")?.code ??
+        "ELECTRICITY",
+    );
   return (
     <section className="space-y-4 surface-card p-5 sm:p-6">
       <h2 className="text-lg font-bold">Điện nước và tính tiền hằng tháng</h2>
@@ -132,6 +143,7 @@ export function MonthlyBillingPanel({
       )}
       {d && (
         <>
+          <MeterEvidenceHistory roomId={Number(d.contract.room_id)} />
           <div className="space-y-3 rounded-xl border border-accent-border bg-accent p-4">
             <button
               className={button}
@@ -319,6 +331,7 @@ export function MonthlyBillingPanel({
                 className="mt-3 space-y-3"
                 onSubmit={(e) => {
                   const f = form(e);
+                  if (evidenceBusy) return;
                   void act("meter-replacements", {
                     period: `${period}-01`,
                     version: Number(d.reading?.version ?? 0),
@@ -331,7 +344,14 @@ export function MonthlyBillingPanel({
                   });
                 }}
               >
-                <select required name="type" className={input}>
+                <select
+                  required
+                  name="type"
+                  value={replacementType}
+                  disabled={busy || evidenceBusy}
+                  onChange={(event) => setMeterType(event.target.value)}
+                  className={input}
+                >
                   {d.rates
                     .filter((r) => r.calculation_method === "METER")
                     .map((r) => (
@@ -369,12 +389,13 @@ export function MonthlyBillingPanel({
                     className={input}
                   />
                 </label>
-                <input
-                  required
-                  name="reference"
-                  maxLength={500}
-                  placeholder="Mã biên bản/ảnh thay đồng hồ"
-                  className={input}
+                <MeterEvidenceInput
+                  key={`${evidenceReset}:${replacementType}:${d.meters.map((meter) => meter.meter_code).join(":")}`}
+                  roomId={Number(d.contract.room_id)}
+                  type={replacementType}
+                  purpose="REPLACEMENT"
+                  disabled={busy}
+                  onBusyChange={setEvidenceBusy}
                 />
                 <input
                   required
@@ -383,7 +404,7 @@ export function MonthlyBillingPanel({
                   placeholder="Lý do thay"
                   className={input}
                 />
-                <button disabled={busy} className={button}>
+                <button disabled={busy || evidenceBusy} className={button}>
                   Lưu các mốc thay đồng hồ
                 </button>
               </form>

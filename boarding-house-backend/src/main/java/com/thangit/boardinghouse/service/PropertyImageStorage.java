@@ -18,7 +18,10 @@ public class PropertyImageStorage {
     private final Path root;
     public PropertyImageStorage(@Value("${app.media.property-root:${user.home}/.smarthome/property-images}") String directory){root=Path.of(directory).toAbsolutePath().normalize();}
     public Path root(){return root;}
-    public byte[] validate(MultipartFile file){
+    public byte[] validate(MultipartFile file){return validate(file,true);}
+    /** Private evidence retains original bytes/hash, using the same real decoder and bounds. */
+    public byte[] validateEvidence(MultipartFile file){return validate(file,false);}
+    private byte[] validate(MultipartFile file,boolean normalize){
         if(file==null||file.isEmpty())throw invalid("IMAGE_EMPTY","Vui lòng chọn một ảnh.");
         if(file.getSize()>MAX_BYTES)throw new AuthException(HttpStatus.PAYLOAD_TOO_LARGE,"IMAGE_TOO_LARGE","Ảnh vượt quá 5MB.");
         String name=Objects.toString(file.getOriginalFilename(),"").toLowerCase(Locale.ROOT);
@@ -38,6 +41,7 @@ public class PropertyImageStorage {
                 var parameters=reader.getDefaultReadParam();parameters.setSourceSubsampling(sample,sample,0,0);
                 BufferedImage decoded=reader.read(0,parameters);
                 if(decoded==null)throw invalid("IMAGE_INVALID","Không thể giải mã ảnh.");
+                if(!normalize){decoded.flush();return file.getBytes();}
                 var clean=new BufferedImage(decoded.getWidth(),decoded.getHeight(),BufferedImage.TYPE_INT_ARGB);
                 var graphics=clean.createGraphics();try{graphics.drawImage(decoded,0,0,null);}finally{graphics.dispose();decoded.flush();}
                 var output=new ByteArrayOutputStream();

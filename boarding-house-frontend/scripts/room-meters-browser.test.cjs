@@ -47,6 +47,12 @@ for (const [name, file] of [
     "components/shared/initial-room-meter-form.tsx",
   ],
   ["readiness", "components/shared/contract-meter-readiness.tsx"],
+  ["./meter-evidence", "components/shared/meter-evidence.tsx"],
+  ["./image-upload", "components/shared/image-upload.tsx"],
+  [
+    "@/components/admin/accounts/account-ui",
+    "components/admin/accounts/account-ui.tsx",
+  ],
 ]) {
   modules[name] = ts.transpileModule(
     fs.readFileSync(path.join(root, "src", file), "utf8"),
@@ -72,6 +78,13 @@ modules["@/services/api-client"] =
 modules["@/lib/api-error"] = "exports.apiErrorMessage=String;";
 modules["@/hooks/use-admin-properties"] =
   "exports.useAdminRoom=()=>({data:window.roomDetail})";
+modules["next/image"] =
+  "const React=require('react');exports.default=({unoptimized,...p})=>React.createElement('img',p)";
+modules["lucide-react"] =
+  "const React=require('react');for(const name of ['ImagePlus','Trash2','ZoomIn','ImageOff','X'])exports[name]=p=>React.createElement('svg',p)";
+// This fixture never calls application APIs. The real uploader, decoder and native dialog run in Chromium.
+modules["@/hooks/use-meter-evidence"] =
+  `window.evidenceCalls=[];window.evidenceFiles=new Map();let next=0;exports.useMeterEvidenceActions=()=>({upload:{mutateAsync:async p=>{window.evidenceCalls.push({kind:'upload',room:p.room,type:p.type,stage:p.stage,key:p.key});const id=++next;window.evidenceFiles.set(id,p.file);return {id,code:'MC-'+(p.type==='WATER'?'NUOC':'DIEN')+'-20261215-'+String(id).padStart(4,'0'),name:p.file.name,stage:p.stage,state:'PENDING'};}},remove:{mutateAsync:async id=>{window.evidenceCalls.push({kind:'remove',id});window.evidenceFiles.delete(id);}},file:{isPending:false,mutateAsync:async id=>window.evidenceFiles.get(id)}});exports.useMeterEvidenceHistory=()=>({data:[]});`;
 modules.entry = fs.readFileSync(
   path.join(__dirname, "room-meters-browser-fixture.cjs"),
   "utf8",
@@ -232,6 +245,95 @@ async function run(name, fn) {
       assert.equal(remaining.length, 1);
       assert.equal(remaining[0].name, "Chair");
       assert.equal(remaining[0].conditionStatus, "DAMAGED");
+    },
+  );
+  await run(
+    "native file upload, readonly code, zoom and delete preserve entered physical code",
+    async () => {
+      await evaluate(
+        "document.querySelector('#room-meters button[type=button]').click()",
+      );
+      await pause(40);
+      await evaluate(
+        "document.querySelector('#room-meters input[name=code]').focus()",
+      );
+      await insert("KEEP-PHYSICAL");
+      const imagePath = path.join(profile, "meter.png");
+      fs.writeFileSync(
+        imagePath,
+        Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2mkAAAAASUVORK5CYII=",
+          "base64",
+        ),
+      );
+      const doc = await command("DOM.getDocument");
+      const node = await command("DOM.querySelector", {
+        nodeId: doc.root.nodeId,
+        selector: "#room-meters input[type=file]",
+      });
+      await command("DOM.setFileInputFiles", {
+        nodeId: node.nodeId,
+        files: [imagePath],
+      });
+      for (let i = 0; i < 40; i++) {
+        if (
+          await evaluate(
+            "document.querySelector('#room-meters input[name=reference]').readOnly && document.querySelector('#room-meters input[name=reference]').value.startsWith('MC-')",
+          )
+        )
+          break;
+        await pause(25);
+      }
+      assert.match(
+        await evaluate(
+          "document.querySelector('#room-meters input[name=reference]').value",
+        ),
+        /^MC-DIEN-/,
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('#room-meters input[name=code]').value",
+        ),
+        "KEEP-PHYSICAL",
+      );
+      await evaluate(
+        "document.querySelector('#room-meters button[aria-label=\"Phóng to meter.png\"]').click()",
+      );
+      await pause(40);
+      assert.equal(
+        await evaluate("!!document.querySelector('dialog[open]')"),
+        true,
+      );
+      await evaluate(
+        "document.querySelector('dialog button[aria-label=\"Đóng\"]').click()",
+      );
+      await pause(30);
+      await evaluate(
+        "document.querySelector('#room-meters button[aria-label=\"Xóa meter.png\"]').click()",
+      );
+      await pause(40);
+      assert.equal(
+        await evaluate(
+          "document.querySelector('#room-meters input[name=reference]').readOnly",
+        ),
+        false,
+      );
+      assert.equal(
+        await evaluate(
+          "window.evidenceCalls.filter(c=>c.kind==='upload').length",
+        ),
+        1,
+      );
+      assert.equal(
+        await evaluate(
+          "window.evidenceCalls.filter(c=>c.kind==='remove').length",
+        ),
+        1,
+      );
+      await evaluate(
+        "document.querySelector('#room-meters form').reset();document.querySelector('#room-meters button[type=button]').click()",
+      );
+      await pause(30);
     },
   );
   await run(

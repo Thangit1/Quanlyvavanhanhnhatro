@@ -204,7 +204,20 @@ export type RoomDetail = {
     canInstall: boolean;
     installableTypes: string[];
     reason: string | null;
-    events: Record<string, string | number | null>[];
+    events: {
+      id: number;
+      meter_type: string;
+      old_code: string;
+      new_code: string;
+      old_reading: string | number;
+      new_reading: string | number;
+      removed_reading?: string | number | null;
+      reason: string;
+      evidence_reference: string;
+      occurred_at: string;
+      actor_name: string;
+      evidenceFiles?: import("@/services/meter-evidence.service").MeterEvidenceFile[];
+    }[];
   };
   room: RoomRow;
   description?: string;

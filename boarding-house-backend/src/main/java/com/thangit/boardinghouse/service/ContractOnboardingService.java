@@ -396,8 +396,9 @@ public class ContractOnboardingService {
     public void replaceMeter(AuthenticatedUser p,long contract,MeterReplacement r){var c=access(p,contract,true);staff(p,c);
         if(!"PENDING_CONFIRMATION".equals(c.get("status")))throw fail("PERIOD_METER_REPLACEMENT_REQUIRED","Sau nhận phòng, ghi thay đồng hồ theo kỳ trong Điện nước để lưu chỉ số tháo/lắp.");
         var m=one("SELECT * FROM utility_meters WHERE id=:id FOR UPDATE",r.meterId()).orElseThrow(()->fail("METER_NOT_FOUND","Không tìm thấy đồng hồ."));if(num(m,"room_id")!=num(c,"room_id"))throw denied();
-        jdbc.sql("INSERT INTO utility_meter_events(meter_id,old_code,new_code,old_reading,new_reading,reason,evidence_reference,actor_id) VALUES(:id,:old,:new,:oldReading,:newReading,:reason,:reference,:actor)")
-                .param("id",r.meterId()).param("old",m.get("meter_code")).param("new",r.newCode()).param("oldReading",m.get("current_reading")).param("newReading",r.newReading()).param("reason",r.reason()).param("reference",r.reference()).param("actor",p.id()).update();
+        var eventKey=new org.springframework.jdbc.support.GeneratedKeyHolder();jdbc.sql("INSERT INTO utility_meter_events(meter_id,old_code,new_code,old_reading,new_reading,reason,evidence_reference,actor_id) VALUES(:id,:old,:new,:oldReading,:newReading,:reason,:reference,:actor)")
+                .param("id",r.meterId()).param("old",m.get("meter_code")).param("new",r.newCode()).param("oldReading",m.get("current_reading")).param("newReading",r.newReading()).param("reason",r.reason()).param("reference",r.reference()).param("actor",p.id()).update(eventKey,"id");
+        MeterEvidenceService.attach(jdbc,p,num(c,"room_id"),m.get("meter_type").toString(),"ONBOARDING",r.reference(),eventKey.getKey().longValue());
         jdbc.sql("UPDATE utility_meters SET meter_code=:code,current_reading=:reading,reading_date=CURRENT_DATE WHERE id=:id").param("code",r.newCode()).param("reading",r.newReading()).param("id",r.meterId()).update();audit(contract,p.id(),"METER_REPLACEMENT_RECORDED",r.reference());
     }
 

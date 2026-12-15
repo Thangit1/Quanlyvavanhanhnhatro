@@ -1,4 +1,5 @@
 "use client";
+import { MeterEvidenceLinks } from "./meter-evidence";
 import type { RoomDetail } from "@/types/admin-property";
 import { formatDate } from "@/lib/format";
 import { InitialRoomMeterForm } from "./initial-room-meter-form";
@@ -99,6 +100,7 @@ export function RoomMeterManagement({ detail: d }: { detail: RoomDetail }) {
                 <p>
                   {String(e.reason)} · Chứng từ: {String(e.evidence_reference)}
                 </p>
+                <MeterEvidenceLinks files={e.evidenceFiles} />
                 <p>
                   {formatDate(String(e.occurred_at), true)} ·{" "}
                   {String(e.actor_name)}
