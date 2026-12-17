@@ -1,3 +1,29 @@
+import type { ContractDeliveryRow } from "@/services/contract-delivery.service";
+
+/** The API orders by monotonically increasing delivery id, newest first. */
+export function deliveryHistory(
+  rows: ContractDeliveryRow[],
+  expanded: boolean,
+) {
+  const sorted = [...rows].sort((a, b) => b.id - a.id);
+  if (expanded) return sorted;
+  const kinds = new Set<string>();
+  const selected = new Set<number>();
+  for (const row of sorted) {
+    const kind = `${row.source_key.split(":")[1] ?? row.source_key}:${row.channel}`;
+    if (!kinds.has(kind)) {
+      kinds.add(kind);
+      selected.add(row.id);
+    }
+    if (selected.size === 3) break;
+  }
+  for (const row of sorted) {
+    if (selected.size === 3) break;
+    selected.add(row.id);
+  }
+  return sorted.filter((row) => selected.has(row.id));
+}
+
 export function deliveryErrorLabel(code?: string) {
   if (!code) return "";
   return (

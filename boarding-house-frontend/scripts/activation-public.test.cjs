@@ -364,7 +364,7 @@ const text = (n) =>
       : typeof n === "object"
         ? text(n.props?.children)
         : String(n);
-function activation({ fail } = {}) {
+function activation({ fail, pending } = {}) {
   const ui = hooks();
   const h = network();
   h.window.location.hash = "#token=" + "A".repeat(43);
@@ -374,26 +374,40 @@ function activation({ fail } = {}) {
     },
   };
   let calls = 0;
+  const redirects = [],
+    timers = new Map();
+  const router = { replace: (url) => redirects.push(url) };
+  h.window.setTimeout = (fn) => {
+    const id = timers.size + 1;
+    timers.set(id, fn);
+    return id;
+  };
+  h.window.clearTimeout = (id) => timers.delete(id);
   const { default: Page } = load(
     "app/activate-account/page.tsx",
     (n) =>
       n === "react"
         ? ui.react
-        : n === "next/link"
-          ? () => null
-          : n === "@/services/auth.service"
-            ? {
-                authService: {
-                  setupPassword: async () => {
-                    calls++;
-                    if (fail) throw fail;
-                    return { message: "Đã thiết lập mật khẩu." };
-                  },
-                },
-              }
-            : n === "@/lib/api-error"
-              ? load("lib/api-error.ts")
-              : require(n),
+        : n === "@/components/auth/password-input"
+          ? { PasswordInput: "input" }
+          : n === "next/navigation"
+            ? { useRouter: () => router }
+            : n === "next/link"
+              ? () => null
+              : n === "@/services/auth.service"
+                ? {
+                    authService: {
+                      setupPassword: async () => {
+                        calls++;
+                        if (pending) await pending;
+                        if (fail) throw fail;
+                        return { message: "Đã thiết lập mật khẩu." };
+                      },
+                    },
+                  }
+                : n === "@/lib/api-error"
+                  ? load("lib/api-error.ts")
+                  : require(n),
     { window: h.window },
   );
   const render = () => ui.render(Page, {});
@@ -403,6 +417,8 @@ function activation({ fail } = {}) {
     render,
     ui,
     h,
+    redirects,
+    timers,
     get calls() {
       return calls;
     },
@@ -434,6 +450,59 @@ test("activation captures fragment once and submits without session; mismatch is
     tree(h.render()).find((n) => n.props?.href)?.props.href,
     "/login?switchAccount=1",
   );
+});
+
+test("activation prevents duplicate submissions and redirects only after successful completion", async () => {
+  let resolve;
+  const pending = new Promise((done) => {
+    resolve = done;
+  });
+  const h = activation({ pending });
+  h.fill("Fixture-New-1");
+  const first = h.submit();
+  await h.submit();
+  assert.equal(h.calls, 1);
+  assert.deepEqual(h.redirects, []);
+  assert.equal(h.timers.size, 0);
+  resolve();
+  await first;
+  h.render();
+  h.ui.flush();
+  assert.equal(h.timers.size, 1);
+  [...h.timers.values()][0]();
+  assert.deepEqual(h.redirects, ["/login?switchAccount=1"]);
+  h.ui.dispose();
+});
+
+test("backend connection failure retains the form and token without automatic retry or redirect", async () => {
+  const fail = new axios.AxiosError(
+    "fixture",
+    "ERR_BAD_RESPONSE",
+    {},
+    {},
+    {
+      status: 502,
+      headers: {},
+      data: {
+        errorCode: "BACKEND_DNS_ERROR",
+        message: "Không phân giải được địa chỉ backend.",
+      },
+    },
+  );
+  const h = activation({ fail });
+  h.fill("Fixture-New-1");
+  await h.submit();
+  h.render();
+  h.ui.flush();
+  assert.equal(h.calls, 1);
+  assert.deepEqual(h.redirects, []);
+  assert.equal(h.timers.size, 0);
+  assert.match(text(h.render()), /Không phân giải được/);
+  assert.ok(tree(h.render()).some((n) => n.type === "form"));
+  // A deliberate second click still reaches the service; the token was not discarded.
+  await h.submit();
+  assert.equal(h.calls, 2);
+  h.ui.dispose();
 });
 test("activation displays actual backend token error in Vietnamese without a session redirect", async () => {
   const fail = new axios.AxiosError(

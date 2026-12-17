@@ -5,6 +5,8 @@ export type ContractDeliveryRow = {
   status: string;
   result_code?: string;
   source_key: string;
+  created_at?: string | null;
+  finished_at?: string | null;
 };
 export type ContractDeliveryState = {
   businessEmailEnabled: boolean;

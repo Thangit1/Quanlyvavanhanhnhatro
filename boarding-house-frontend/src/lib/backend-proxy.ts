@@ -1,3 +1,64 @@
+import { randomUUID } from "node:crypto";
+
+// Read only allowlisted error identifiers, never exception messages/stack/URLs.
+function connectionFailure(error: unknown) {
+  const codes = new Set<string>();
+  let current: unknown = error;
+  for (let i = 0; i < 6 && current && typeof current === "object"; i++) {
+    const item = current as { code?: unknown; name?: unknown; cause?: unknown };
+    if (typeof item.code === "string") codes.add(item.code);
+    if (typeof item.name === "string") codes.add(item.name);
+    current = item.cause;
+  }
+  if (["ENOTFOUND", "EAI_AGAIN"].some((code) => codes.has(code)))
+    return {
+      code: "BACKEND_DNS_ERROR",
+      status: 502,
+      message:
+        "Không phân giải được địa chỉ backend. Vui lòng báo quản trị kiểm tra DNS và địa chỉ Tunnel.",
+    };
+  if (
+    [
+      "TimeoutError",
+      "AbortError",
+      "ETIMEDOUT",
+      "UND_ERR_CONNECT_TIMEOUT",
+      "UND_ERR_HEADERS_TIMEOUT",
+      "UND_ERR_BODY_TIMEOUT",
+    ].some((code) => codes.has(code))
+  )
+    return {
+      code: "BACKEND_TIMEOUT",
+      status: 504,
+      message:
+        "Kết nối backend quá thời gian chờ. Chưa xác định thao tác đã hoàn tất; không gửi lại liên tục.",
+    };
+  if (
+    [
+      "CERT_HAS_EXPIRED",
+      "CERT_NOT_YET_VALID",
+      "DEPTH_ZERO_SELF_SIGNED_CERT",
+      "SELF_SIGNED_CERT_IN_CHAIN",
+      "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+      "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
+      "ERR_TLS_CERT_ALTNAME_INVALID",
+      "ERR_SSL_WRONG_VERSION_NUMBER",
+      "ERR_SSL_TLSV1_ALERT_INTERNAL_ERROR",
+    ].some((code) => codes.has(code))
+  )
+    return {
+      code: "BACKEND_TLS_ERROR",
+      status: 502,
+      message:
+        "Không thể xác thực kết nối HTTPS tới backend. Vui lòng báo quản trị kiểm tra chứng chỉ TLS.",
+    };
+  return {
+    code: "BACKEND_UNREACHABLE",
+    status: 502,
+    message: "Không thể kết nối từ proxy đến backend. Vui lòng thử lại sau.",
+  };
+}
+
 /**
  * Origin công khai được tin cậy thêm (server-only), cách nhau dấu phẩy. Cần khi chạy sau tunnel/reverse proxy:
  * trình duyệt gửi Origin https://<tên miền công khai> còn request.url là địa chỉ nội bộ http://...
@@ -14,18 +75,34 @@ export async function proxyBackend(
   request: Request,
   path: string[],
 ): Promise<Response> {
+  const requestId = randomUUID();
   const failure = (status: number, errorCode: string, message: string) =>
     Response.json(
       { success: false, errorCode, message },
-      { status, headers: { "Cache-Control": "no-store" } },
+      {
+        status,
+        headers: { "Cache-Control": "no-store", "X-Request-Id": requestId },
+      },
     );
+  const diagnostic = (reason: string, upstream?: URL, status?: number) => {
+    console.error("backend_proxy_failure", {
+      requestId,
+      reason,
+      // Never include request URL/path/query, headers, body or exception text.
+      upstreamHost: upstream?.host,
+      upstreamProtocol: upstream?.protocol,
+      upstreamStatus: status,
+    });
+  };
   const configured = process.env.AUTH_PROXY_BACKEND_URL;
-  if (!configured)
+  if (!configured) {
+    diagnostic("CONFIG_MISSING");
     return failure(
       503,
       "AUTH_PROXY_UNAVAILABLE",
       "Proxy đăng nhập chưa được cấu hình.",
     );
+  }
   let base: URL;
   try {
     base = new URL(configured);
@@ -43,6 +120,7 @@ export async function proxyBackend(
     )
       throw new Error();
   } catch {
+    diagnostic("CONFIG_INVALID");
     return failure(
       503,
       "AUTH_PROXY_UNAVAILABLE",
@@ -117,6 +195,23 @@ export async function proxyBackend(
       cache: "no-store",
       signal: AbortSignal.timeout(25_000),
     });
+    // Cloudflare gateway failures are infrastructure errors, not token errors.
+    // Do not return its HTML page (which may contain request details).
+    if (
+      upstream.headers.get("server")?.toLowerCase() === "cloudflare" &&
+      [502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 530].includes(
+        upstream.status,
+      ) &&
+      !upstream.headers.get("content-type")?.includes("application/json")
+    ) {
+      diagnostic("BACKEND_TUNNEL_UNAVAILABLE", base, upstream.status);
+      await upstream.body?.cancel();
+      return failure(
+        502,
+        "BACKEND_TUNNEL_UNAVAILABLE",
+        "Cổng Cloudflare tới backend không khả dụng. Vui lòng báo quản trị kiểm tra Tunnel và backend.",
+      );
+    }
     // Never follow an upstream redirect or forward credentials to another host.
     if (upstream.status >= 300 && upstream.status < 400) {
       await upstream.body?.cancel();
@@ -156,11 +251,9 @@ export async function proxyBackend(
       status: upstream.status,
       headers: outgoing,
     });
-  } catch {
-    return failure(
-      502,
-      "BACKEND_UNREACHABLE",
-      "Không thể kết nối từ proxy đến backend. Vui lòng thử lại sau.",
-    );
+  } catch (error) {
+    const issue = connectionFailure(error);
+    diagnostic(issue.code, base);
+    return failure(issue.status, issue.code, issue.message);
   }
 }

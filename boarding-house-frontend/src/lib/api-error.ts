@@ -13,7 +13,7 @@ export function apiErrorMessage(
 ) {
   if (!axios.isAxiosError<ApiFailure>(error)) return fallback;
   if (error.code === "ECONNABORTED" || error.code === "ETIMEDOUT")
-    return "Yêu cầu quá thời gian chờ. Kiểm tra kết nối rồi thử lại.";
+    return "Yêu cầu quá thời gian chờ. Chưa xác định thao tác đã hoàn tất; kiểm tra kết nối và trạng thái trước khi gửi lại.";
   if (!error.response)
     return "Không thể kết nối backend. Kiểm tra kết nối và trạng thái máy chủ.";
   if (error.response.status === 429)

@@ -1,10 +1,16 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { useScopedQuery } from "@/hooks/use-scoped-query";
 import axios from "axios";
 import { contractDeliveryService } from "@/services/contract-delivery.service";
-import { deliveryErrorLabel, resendRemaining } from "@/lib/contract-delivery";
+import {
+  deliveryErrorLabel,
+  deliveryHistory,
+  resendRemaining,
+} from "@/lib/contract-delivery";
+import { formatDate } from "@/lib/format";
 import { apiErrorMessage } from "@/lib/api-error";
 export function ContractDeliveryStatus({ contractId }: { contractId: number }) {
   const query = useScopedQuery({
@@ -13,6 +19,7 @@ export function ContractDeliveryStatus({ contractId }: { contractId: number }) {
   });
   const [now, setNow] = useState(() => Date.now());
   const [limitedUntil, setLimitedUntil] = useState(0);
+  const [expanded, setExpanded] = useState(false);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
@@ -76,13 +83,22 @@ export function ContractDeliveryStatus({ contractId }: { contractId: number }) {
         email đã vào hộp thư. Email vẫn phải tuân theo giới hạn người nhận của
         môi trường kiểm thử.
       </p>
-      <ul className="space-y-2 text-sm">
-        {data.deliveries.map((d) => (
+      <ul
+        id={`contract-delivery-history-${contractId}`}
+        aria-label="Lịch sử gửi hợp đồng"
+        tabIndex={expanded ? 0 : undefined}
+        className={
+          expanded
+            ? "max-h-[300px] space-y-2 overflow-y-auto overscroll-contain text-sm"
+            : "space-y-2 text-sm"
+        }
+      >
+        {deliveryHistory(data.deliveries, expanded).map((d) => (
           <li
             key={d.id}
             className="flex flex-wrap justify-between gap-2 rounded-xl border p-3"
           >
-            <span>
+            <span className="min-w-0 break-words">
               {d.source_key.includes(":ACTIVATE:")
                 ? "Kích hoạt tài khoản"
                 : d.source_key.includes(":SIGNED:")
@@ -92,15 +108,46 @@ export function ContractDeliveryStatus({ contractId }: { contractId: number }) {
                     : "Gửi hợp đồng"}{" "}
               · {d.channel === "EMAIL" ? "Email" : "Thông báo nội bộ"}
             </span>
-            <span>
+            <span className="min-w-0 break-words">
               {labels[d.status] || d.status}
               {d.result_code && d.status === "FAILED"
                 ? ` · ${deliveryErrorLabel(d.result_code)}`
                 : ""}
             </span>
+            {(d.finished_at || d.created_at) && (
+              <time
+                dateTime={d.finished_at || d.created_at || undefined}
+                className="w-full text-xs text-muted-foreground"
+              >
+                {d.finished_at
+                  ? d.status === "SENT"
+                    ? "Gửi lúc: "
+                    : d.status === "DELIVERED"
+                      ? "Thông báo lúc: "
+                      : "Hoàn tất lúc: "
+                  : "Yêu cầu lúc: "}
+                {formatDate(d.finished_at || d.created_at, true)}
+              </time>
+            )}
           </li>
         ))}
       </ul>
+      {data.deliveries.length > 3 && (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={`contract-delivery-history-${contractId}`}
+          onClick={() => setExpanded((value) => !value)}
+          className="inline-flex items-center gap-2 rounded-lg py-2 text-sm font-semibold text-link hover:underline"
+        >
+          {expanded ? "Thu gọn" : `Xem lịch sử gửi (${data.deliveries.length})`}
+          {expanded ? (
+            <ChevronUp aria-hidden className="size-4" />
+          ) : (
+            <ChevronDown aria-hidden className="size-4" />
+          )}
+        </button>
+      )}
       <div className="flex flex-wrap gap-3">
         <button
           type="button"

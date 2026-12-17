@@ -31,15 +31,21 @@ public class InitialPasswordService {
     }
     @Transactional
     public void completeSetup(Setup request){
-        if(!request.token().matches("[a-zA-Z0-9_-]{43}")||!request.newPassword().matches("^(?=.{8,72}$)(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).+$")||!request.newPassword().equals(request.confirmPassword())||request.newPassword().getBytes(StandardCharsets.UTF_8).length>72)throw setupInvalid();
+        if(!request.token().matches("[a-zA-Z0-9_-]{43}"))throw setupInvalid();
+        if(!request.newPassword().equals(request.confirmPassword()))throw new AuthException(HttpStatus.BAD_REQUEST,"PASSWORD_CONFIRMATION_MISMATCH","Mật khẩu xác nhận không khớp.");
+        if(!request.newPassword().matches("^(?=.{8,72}$)(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).+$")||request.newPassword().getBytes(StandardCharsets.UTF_8).length>72)throw new AuthException(HttpStatus.BAD_REQUEST,"PASSWORD_WEAK","Mật khẩu cần 8–72 ký tự, có chữ hoa, chữ thường và chữ số, tối đa 72 byte.");
         var ids=db.sql("SELECT user_id FROM account_password_setups WHERE token_hash=:hash").param("hash",tokenHash(request.token())).query(Long.class).list();if(ids.isEmpty())throw setupInvalid();long user=ids.getFirst();
         db.sql("SELECT id FROM users WHERE id=:id AND status='ACTIVE' AND (locked_until IS NULL OR locked_until<=UTC_TIMESTAMP(6)) FOR UPDATE").param("id",user).query(Long.class).optional().orElseThrow(()->setupInvalid());
+        // Current locking read after the user lock; keep the conditional consume below.
+        var state=db.sql("SELECT CASE WHEN consumed_at IS NOT NULL THEN 'USED' WHEN expires_at<=UTC_TIMESTAMP(6) THEN 'EXPIRED' ELSE 'VALID' END FROM account_password_setups WHERE user_id=:id AND token_hash=:hash FOR UPDATE").param("id",user).param("hash",tokenHash(request.token())).query(String.class).optional().orElseThrow(()->setupInvalid());
+        if("USED".equals(state))throw new AuthException(HttpStatus.BAD_REQUEST,"PASSWORD_SETUP_USED","Liên kết kích hoạt đã được sử dụng. Vui lòng đăng nhập hoặc yêu cầu cấp lại nếu cần.");
+        if("EXPIRED".equals(state))throw new AuthException(HttpStatus.BAD_REQUEST,"PASSWORD_SETUP_EXPIRED","Liên kết kích hoạt đã hết hạn 24 giờ. Vui lòng yêu cầu chủ nhà gửi lại.");
         int consumed=db.sql("UPDATE account_password_setups SET consumed_at=UTC_TIMESTAMP(6) WHERE user_id=:id AND token_hash=:hash AND consumed_at IS NULL AND expires_at>UTC_TIMESTAMP(6)").param("id",user).param("hash",tokenHash(request.token())).update();if(consumed!=1)throw setupInvalid();
         db.sql("UPDATE users SET password_hash=:hash,must_change_password=FALSE,initial_password_expires_at=NULL,password_changed_at=UTC_TIMESTAMP(6),failed_login_attempts=0,locked_until=NULL WHERE id=:id").param("id",user).param("hash",passwords.encode(request.newPassword())).update();
         audit.record(user,"ACCOUNT_PASSWORD_SETUP_COMPLETED","USER",user,"SUCCESS","One-time setup consumed; password replaced");
     }
     static String tokenHash(String token){try{return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));}catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}}
-    private static AuthException setupInvalid(){return new AuthException(HttpStatus.BAD_REQUEST,"PASSWORD_SETUP_INVALID","Liên kết không hợp lệ, đã dùng hoặc hết hạn; kiểm tra mật khẩu và yêu cầu chủ nhà gửi lại nếu cần.");}
+    private static AuthException setupInvalid(){return new AuthException(HttpStatus.BAD_REQUEST,"PASSWORD_SETUP_INVALID","Liên kết kích hoạt không hợp lệ hoặc tài khoản không đủ điều kiện. Vui lòng mở email mới nhất hoặc yêu cầu chủ nhà gửi lại.");}
     @Transactional
     public void change(AuthenticatedUser actor,Change request){
         if(actor==null)throw new AuthException(HttpStatus.UNAUTHORIZED,"AUTHENTICATION_REQUIRED","Vui lòng đăng nhập.");

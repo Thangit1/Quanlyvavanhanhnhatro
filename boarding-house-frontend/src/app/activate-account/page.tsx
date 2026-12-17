@@ -1,11 +1,14 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { authService } from "@/services/auth.service";
 import { apiErrorMessage } from "@/lib/api-error";
 import axios from "axios";
+import { PasswordInput } from "@/components/auth/password-input";
 
 export default function ActivateAccountPage() {
+  const router = useRouter();
   const [token, setToken] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -14,6 +17,14 @@ export default function ActivateAccountPage() {
   const [error, setError] = useState("");
   const lock = useRef(false);
   const readToken = useRef(false);
+  useEffect(() => {
+    if (!done) return;
+    const timer = window.setTimeout(
+      () => router.replace("/login?switchAccount=1"),
+      1500,
+    );
+    return () => window.clearTimeout(timer);
+  }, [done, router]);
   useEffect(() => {
     const capture = () => {
       if (readToken.current && !window.location.hash) return;
@@ -97,30 +108,28 @@ export default function ActivateAccountPage() {
             <form onSubmit={submit} className="space-y-4">
               <label className="block space-y-2">
                 <span>Mật khẩu mới</span>
-                <input
+                <PasswordInput
+                  id="activation-password"
                   aria-label="Mật khẩu mới"
-                  type="password"
                   autoComplete="new-password"
                   minLength={8}
                   maxLength={72}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-xl border bg-card p-3"
                 />
               </label>
               <label className="block space-y-2">
                 <span>Xác nhận mật khẩu</span>
-                <input
+                <PasswordInput
+                  id="activation-confirm-password"
                   aria-label="Xác nhận mật khẩu"
-                  type="password"
                   autoComplete="new-password"
                   minLength={8}
                   maxLength={72}
                   required
                   value={confirm}
                   onChange={(e) => setConfirm(e.target.value)}
-                  className="w-full rounded-xl border bg-card p-3"
                 />
               </label>
               {error && (

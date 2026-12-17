@@ -99,7 +99,8 @@ export function refreshAccessToken(): Promise<string> {
 // No JWT interceptor, refresh, rotation, expiry event or session cache mutation.
 export const publicAuthClient = axios.create({
   baseURL,
-  timeout: 10_000,
+  // Allow the BFF's 25s deadline to return a diagnostic before Axios aborts.
+  timeout: 30_000,
   withCredentials: false,
   headers: {
     Accept: "application/json",

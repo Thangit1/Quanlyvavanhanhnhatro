@@ -89,6 +89,7 @@ function harness({
       if (name === "@/hooks/use-scoped-query")
         return { useScopedQuery: () => query };
       if (name === "@/lib/contract-delivery") return rules;
+      if (name === "@/lib/format") return load("lib/format.ts");
       if (name === "@/lib/api-error")
         return { apiErrorMessage: () => "Lỗi mạng thử nghiệm" };
       if (name === "@/services/contract-delivery.service")
@@ -167,9 +168,9 @@ test("configured success, in-app and activation labels reflect backend states wi
   const rows = tree(h.render())
     .filter((n) => n.type === "li")
     .map(text);
-  assert.match(rows[0], /Gửi hợp đồng.*EmailĐã gửi/);
+  assert.match(rows[2], /Gửi hợp đồng.*EmailĐã gửi/);
   assert.match(rows[1], /Thông báo nội bộĐã thông báo/);
-  assert.match(rows[2], /Kích hoạt tài khoản.*EmailĐã gửi/);
+  assert.match(rows[0], /Kích hoạt tài khoản.*EmailĐã gửi/);
   const failed = harness({
     deliveries: [
       {
@@ -252,4 +253,85 @@ test("required SMTP errors have Vietnamese explanations", () => {
     assert.notEqual(rules.deliveryErrorLabel(code), code);
     assert.ok(rules.deliveryErrorLabel(code).length > 20);
   }
+});
+
+test("collapsed history prioritizes the latest of each kind/channel without mutating the full history", () => {
+  const rows = [
+    {
+      id: 12,
+      source_key: "ONBOARD:SENT:2",
+      channel: "EMAIL",
+      status: "FAILED",
+    },
+    { id: 11, source_key: "ONBOARD:SENT:2", channel: "EMAIL", status: "SENT" },
+    { id: 10, source_key: "ONBOARD:SENT:1", channel: "EMAIL", status: "SENT" },
+    {
+      id: 9,
+      source_key: "ONBOARD:SENT:2",
+      channel: "IN_APP",
+      status: "DELIVERED",
+    },
+    {
+      id: 8,
+      source_key: "ONBOARD:ACTIVATE:1",
+      channel: "EMAIL",
+      status: "SENT",
+    },
+    { id: 7, source_key: "ONBOARD:SENT:1", channel: "EMAIL", status: "SENT" },
+  ];
+  assert.deepEqual(
+    rules.deliveryHistory(rows, false).map((r) => r.id),
+    [12, 9, 8],
+  );
+  assert.deepEqual(rules.deliveryHistory(rows, true), rows);
+  assert.equal(rows.length, 6);
+  assert.deepEqual(rules.deliveryHistory([], false), []);
+  assert.equal(rules.deliveryHistory(rows.slice(0, 2), false).length, 2);
+  assert.deepEqual(
+    rules.deliveryHistory(rows.slice(0, 4), false).map((r) => r.id),
+    [12, 11, 9],
+  );
+});
+
+test("history expands/collapses, displays timestamps, keeps actions outside scrolling and stays collapsed after resend", async () => {
+  const rows = Array.from({ length: 12 }, (_, i) => ({
+    id: 12 - i,
+    source_key: "ONBOARD:SENT:1",
+    channel: "EMAIL",
+    status: "SENT",
+    created_at: "2026-12-18T01:00:00Z",
+    finished_at: "2026-12-18T01:01:00Z",
+  }));
+  const h = harness({ deliveries: rows });
+  const toggle = () =>
+    tree(h.render()).find(
+      (n) => n.type === "button" && n.props["aria-expanded"] !== undefined,
+    );
+  const list = () => tree(h.render()).find((n) => n.type === "ul");
+  assert.equal(tree(list()).filter((n) => n.type === "li").length, 3);
+  assert.equal(text(toggle()), "Xem lịch sử gửi (12)");
+  assert.equal(toggle().props["aria-expanded"], false);
+  assert.match(text(h.render()), /Gửi lúc:/);
+  assert.equal(
+    tree(list()).find((n) => n.type === "time").props.dateTime,
+    rows[0].finished_at,
+  );
+  toggle().props.onClick();
+  assert.equal(text(toggle()), "Thu gọn");
+  assert.equal(tree(list()).filter((n) => n.type === "li").length, 12);
+  assert.match(list().props.className, /max-h-\[300px\].*overflow-y-auto/);
+  assert.equal(tree(list()).filter((n) => n.type === "button").length, 0);
+  assert.match(text(h.render()), /Sao chép liên kết hợp đồng/);
+  toggle().props.onClick();
+  h.query.refetch = async () => {
+    h.query.data = {
+      ...h.query.data,
+      deliveries: [{ ...rows[0], id: 13 }, ...rows],
+    };
+    return { data: h.query.data };
+  };
+  await h.button().props.onClick();
+  assert.equal(toggle().props["aria-expanded"], false);
+  assert.equal(text(toggle()), "Xem lịch sử gửi (13)");
+  assert.equal(tree(list()).filter((n) => n.type === "li").length, 3);
 });

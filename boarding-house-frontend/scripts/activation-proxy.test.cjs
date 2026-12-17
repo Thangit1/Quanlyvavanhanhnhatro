@@ -6,13 +6,14 @@ const test = require("node:test"),
   http = require("node:http"),
   ts = require("typescript"),
   axios = require("axios");
-function load(file, resolve = require, env = {}) {
+function load(file, resolve = require, env = {}, globals = {}) {
   const m = { exports: {} };
   new Function(
     "require",
     "exports",
     "module",
     "process",
+    ...Object.keys(globals),
     ts.transpileModule(
       fs.readFileSync(path.join(__dirname, "../src", file), "utf8"),
       {
@@ -23,7 +24,7 @@ function load(file, resolve = require, env = {}) {
         },
       },
     ).outputText,
-  )(resolve, m.exports, m, { env });
+  )(resolve, m.exports, m, { env }, ...Object.values(globals));
   return m.exports;
 }
 test("public client -> actual Next POST handler -> BFF preserves POST, CSRF marker, exact JSON and single /api prefix", async (t) => {
@@ -161,6 +162,165 @@ test("public client -> actual Next POST handler -> BFF preserves POST, CSRF mark
   );
   assert.equal(missingHeader.status, 403);
   assert.equal(seen.length, before);
+});
+
+test("proxy classifies connection failures without leaking secrets or retrying POST", async () => {
+  const cases = [
+    [
+      Object.assign(new Error("secret"), { cause: { code: "ENOTFOUND" } }),
+      502,
+      "BACKEND_DNS_ERROR",
+    ],
+    [{ cause: { code: "EAI_AGAIN" } }, 502, "BACKEND_DNS_ERROR"],
+    [{ name: "TimeoutError" }, 504, "BACKEND_TIMEOUT"],
+    [{ cause: { code: "UND_ERR_CONNECT_TIMEOUT" } }, 504, "BACKEND_TIMEOUT"],
+    [{ cause: { code: "CERT_HAS_EXPIRED" } }, 502, "BACKEND_TLS_ERROR"],
+    [
+      { cause: { code: "ERR_TLS_CERT_ALTNAME_INVALID" } },
+      502,
+      "BACKEND_TLS_ERROR",
+    ],
+    [{ cause: { code: "ECONNREFUSED" } }, 502, "BACKEND_UNREACHABLE"],
+    [{ cause: { code: "ECONNRESET" } }, 502, "BACKEND_UNREACHABLE"],
+    [new Error("secret"), 502, "BACKEND_UNREACHABLE"],
+  ];
+  for (const [error, status, code] of cases) {
+    let calls = 0;
+    const logs = [];
+    const { proxyBackend } = load(
+      "lib/backend-proxy.ts",
+      require,
+      {
+        AUTH_PROXY_BACKEND_URL: "https://backend.test.invalid/api",
+      },
+      {
+        console: { error: (...args) => logs.push(args) },
+        fetch: async () => {
+          calls++;
+          throw error;
+        },
+      },
+    );
+    const response = await proxyBackend(
+      new Request(
+        "https://frontend.test.invalid/api/backend/auth/password-setup?token=secret",
+        {
+          method: "POST",
+          headers: {
+            "X-Auth-Request": "1",
+            Authorization: "Bearer secret",
+            Cookie: "refresh_token=secret",
+          },
+          body: "secret",
+        },
+      ),
+      ["auth", "password-setup"],
+    );
+    assert.equal(calls, 1);
+    assert.equal(response.status, status);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal((await response.json()).errorCode, code);
+    assert.equal(logs[0][1].reason, code);
+    assert.equal(logs[0][1].requestId, response.headers.get("x-request-id"));
+    assert.equal(logs[0][1].upstreamHost, "backend.test.invalid");
+    assert.doesNotMatch(
+      JSON.stringify(logs),
+      /secret|password-setup|token=|Bearer/,
+    );
+  }
+});
+
+test("missing or invalid configuration never fetches or leaks credentials", async () => {
+  for (const value of [
+    undefined,
+    "https://backend.test.invalid",
+    "https://backend.test.invalid/api/api",
+    "http://external.test.invalid/api",
+    "https://user:secret@backend.test.invalid/api",
+  ]) {
+    const logs = [];
+    const { proxyBackend } = load(
+      "lib/backend-proxy.ts",
+      require,
+      { AUTH_PROXY_BACKEND_URL: value },
+      {
+        fetch: () => assert.fail("Must not fetch invalid config"),
+        console: { error: (...args) => logs.push(args) },
+      },
+    );
+    const r = await proxyBackend(
+      new Request(
+        "https://frontend.test.invalid/api/backend/auth/password-setup",
+        { method: "POST", headers: { "X-Auth-Request": "1" }, body: "{}" },
+      ),
+      ["auth", "password-setup"],
+    );
+    assert.equal(r.status, 503);
+    assert.equal((await r.json()).errorCode, "AUTH_PROXY_UNAVAILABLE");
+    assert.doesNotMatch(JSON.stringify(logs), /secret/);
+  }
+});
+
+test("Cloudflare HTML failures are normalized while backend token/validation errors pass through", async () => {
+  for (const status of [502, 503, 504, 522, 525, 530]) {
+    const { proxyBackend } = load(
+      "lib/backend-proxy.ts",
+      require,
+      { AUTH_PROXY_BACKEND_URL: "https://backend.test.invalid/api" },
+      {
+        fetch: async () =>
+          new Response("Cloudflare failure secret", {
+            status,
+            headers: { server: "cloudflare", "content-type": "text/html" },
+          }),
+        console: { error() {} },
+      },
+    );
+    const r = await proxyBackend(
+      new Request(
+        "https://frontend.test.invalid/api/backend/auth/password-setup",
+        { method: "POST", headers: { "X-Auth-Request": "1" }, body: "{}" },
+      ),
+      ["auth", "password-setup"],
+    );
+    assert.equal(r.status, 502);
+    assert.equal((await r.json()).errorCode, "BACKEND_TUNNEL_UNAVAILABLE");
+  }
+  for (const errorCode of [
+    "PASSWORD_SETUP_INVALID",
+    "PASSWORD_SETUP_EXPIRED",
+    "PASSWORD_SETUP_USED",
+    "PASSWORD_WEAK",
+    "PASSWORD_CONFIRMATION_MISMATCH",
+    "VALIDATION_ERROR",
+  ]) {
+    const body = { success: false, errorCode, message: "Thông báo nghiệp vụ" };
+    const { proxyBackend } = load(
+      "lib/backend-proxy.ts",
+      require,
+      { AUTH_PROXY_BACKEND_URL: "https://backend.test.invalid/api" },
+      {
+        fetch: async () =>
+          Response.json(body, {
+            status: 400,
+            headers: { server: "cloudflare" },
+          }),
+        console: {
+          error: () =>
+            assert.fail("Business error is not a connection failure"),
+        },
+      },
+    );
+    const r = await proxyBackend(
+      new Request(
+        "https://frontend.test.invalid/api/backend/auth/password-setup",
+        { method: "POST", headers: { "X-Auth-Request": "1" }, body: "{}" },
+      ),
+      ["auth", "password-setup"],
+    );
+    assert.equal(r.status, 400);
+    assert.deepEqual(await r.json(), body);
+  }
 });
 test("METHOD_NOT_ALLOWED remains a routing/method error even if an upstream incorrectly labels HTTP401", () => {
   const { apiErrorMessage } = load("lib/api-error.ts");
