@@ -61,8 +61,10 @@ public class AuthServiceImpl implements AuthService {
         if (user.isTemporarilyLocked(now)) {
             throw new AuthException(HttpStatus.LOCKED, "ACCOUNT_LOCKED", "Tài khoản đã bị khóa hoặc ngừng hoạt động.");
         }
-        if(user.isMustChangePassword()&&user.getInitialPasswordExpiresAt()!=null&&!user.getInitialPasswordExpiresAt().isAfter(now))
+        if(user.isMustChangePassword()&&user.getInitialPasswordExpiresAt()!=null&&!user.getInitialPasswordExpiresAt().isAfter(now)) {
+            log.warn("Authentication rejected method=POST route=/api/auth/login status=423 code=PASSWORD_SETUP_EXPIRED userId={}", user.getId());
             throw new AuthException(HttpStatus.LOCKED,"PASSWORD_SETUP_EXPIRED","Mật khẩu khởi tạo đã hết hạn. Liên hệ người quản trị để cấp lại.");
+        }
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             user.registerFailedLogin(properties.login().maxAttempts(),
                     now.plusMillis(properties.login().lockDuration()));

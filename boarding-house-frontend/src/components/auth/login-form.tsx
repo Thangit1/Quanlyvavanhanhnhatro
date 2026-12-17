@@ -14,6 +14,7 @@ import { PasswordInput } from "./password-input";
 import { RoleSelector } from "./role-selector";
 import { emailOrVietnamPhoneSchema } from "@/lib/phone-validation";
 import { invitationRedirect } from "@/lib/invitation-routing";
+import { apiErrorMessage } from "@/lib/api-error";
 
 const REMEMBERED_IDENTIFIER_KEY = "auth:remembered-identifier";
 
@@ -113,11 +114,10 @@ export function LoginForm() {
         setApiError(
           code && errorMessages[code]
             ? errorMessages[code]
-            : error.code === "ECONNABORTED"
-              ? "Yêu cầu quá thời gian. Vui lòng thử lại."
-              : !error.response
-                ? "Không thể kết nối đến máy chủ. Vui lòng thử lại."
-                : "Đăng nhập không thành công. Vui lòng thử lại.",
+            : apiErrorMessage(
+                error,
+                "Đăng nhập không thành công. Vui lòng thử lại.",
+              ),
         );
       } else setApiError("Đăng nhập không thành công. Vui lòng thử lại.");
     }

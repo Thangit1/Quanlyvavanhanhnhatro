@@ -582,6 +582,7 @@ test("explicit account-switch login does not send an existing Owner back to thei
         if (name === "@hookform/resolvers/zod")
           return { zodResolver: () => ({}) };
         if (name === "@/types/auth") return load("types/auth.ts");
+        if (name === "@/lib/api-error") return load("lib/api-error.ts");
         if (name === "@/lib/phone-validation")
           return load("lib/phone-validation.ts");
         if (name === "@/lib/invitation-routing")
@@ -600,5 +601,101 @@ test("explicit account-switch login does not send an existing Owner back to thei
     ui.flush();
     assert.deepEqual(redirects, switching ? [] : ["/owner/dashboard"]);
     ui.dispose();
+  }
+});
+
+test("login handles rejected promises and distinguishes expired initial password, lock and wrong method", async () => {
+  for (const [status, code, expected] of [
+    [423, "PASSWORD_SETUP_EXPIRED", /Mật khẩu khởi tạo đã hết hạn/],
+    [423, "ACCOUNT_LOCKED", /Tài khoản đã bị khóa/],
+    [405, "METHOD_NOT_ALLOWED", /phương thức/],
+    [401, "METHOD_NOT_ALLOWED", /phương thức/],
+  ]) {
+    const ui = hooks();
+    let calls = 0;
+    const failure = new axios.AxiosError(
+      "fixture",
+      "ERR_BAD_RESPONSE",
+      {},
+      {},
+      {
+        status,
+        headers: {},
+        data: { errorCode: code },
+      },
+    );
+    const { LoginForm } = load(
+      "components/auth/login-form.tsx",
+      (name) => {
+        if (name === "react") return ui.react;
+        if (name === "next/navigation")
+          return {
+            useRouter: () => ({
+              replace: () => assert.fail("Failed login must not redirect"),
+            }),
+          };
+        if (name === "@/providers/auth-provider")
+          return {
+            useAuth: () => ({
+              user: null,
+              isBootstrapping: false,
+              login: async () => {
+                calls++;
+                throw failure;
+              },
+            }),
+          };
+        if (name === "react-hook-form")
+          return {
+            useWatch: () => "OWNER",
+            useForm: () => ({
+              register: () => ({}),
+              handleSubmit: (fn) => fn,
+              setValue() {},
+              control: {},
+              formState: { errors: {}, isSubmitting: false },
+            }),
+          };
+        if (name === "@hookform/resolvers/zod")
+          return { zodResolver: () => ({}) };
+        if (name === "@/types/auth") return load("types/auth.ts");
+        if (name === "@/lib/api-error") return load("lib/api-error.ts");
+        if (name === "@/lib/phone-validation")
+          return load("lib/phone-validation.ts");
+        if (name === "@/lib/invitation-routing")
+          return load("lib/invitation-routing.ts");
+        if (name === "lucide-react")
+          return { ArrowRight: () => null, LoaderCircle: () => null };
+        if (name === "next/link") return () => null;
+        if (name === "./brand") return { Brand: () => null };
+        if (name === "./password-input") return { PasswordInput: () => null };
+        if (name === "./role-selector") return { RoleSelector: () => null };
+        return require(name);
+      },
+      {
+        window: {
+          location: { pathname: "/login", search: "", hash: "" },
+          setTimeout: () => 0,
+          clearTimeout() {},
+        },
+      },
+    );
+    const form = tree(ui.render(LoginForm, {})).find(
+      (node) => node.type === "form",
+    );
+    await assert.doesNotReject(() =>
+      form.props.onSubmit({
+        email: "fixture@test.invalid",
+        password: "fixture",
+        requestedRole: "OWNER",
+      }),
+    );
+    assert.equal(calls, 1);
+    const alert = tree(ui.render(LoginForm, {})).find(
+      (node) => node.props?.role === "alert",
+    );
+    assert.match(text(alert), expected);
+    if (code === "METHOD_NOT_ALLOWED")
+      assert.doesNotMatch(text(alert), /khởi tạo đã hết hạn/);
   }
 });

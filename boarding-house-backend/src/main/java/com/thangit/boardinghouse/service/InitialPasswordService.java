@@ -51,10 +51,10 @@ public class InitialPasswordService {
         if(actor==null)throw new AuthException(HttpStatus.UNAUTHORIZED,"AUTHENTICATION_REQUIRED","Vui lòng đăng nhập.");
         if(!request.newPassword().equals(request.confirmPassword())||request.newPassword().getBytes(StandardCharsets.UTF_8).length>72)
             throw new AuthException(HttpStatus.BAD_REQUEST,"PASSWORD_INVALID","Mật khẩu xác nhận không khớp hoặc mật khẩu vượt giới hạn 72 byte.");
-        var user=db.sql("SELECT password_hash,must_change_password,initial_password_expires_at FROM users WHERE id=:id FOR UPDATE").param("id",actor.id()).query().singleRow();
+        var user=db.sql("SELECT password_hash,must_change_password,initial_password_expires_at FROM users WHERE id=:id AND status='ACTIVE' AND (locked_until IS NULL OR locked_until<=UTC_TIMESTAMP(6)) FOR UPDATE").param("id",actor.id()).query().listOfRows().stream().findFirst().orElseThrow(()->new AuthException(HttpStatus.LOCKED,"ACCOUNT_LOCKED","Tài khoản đã bị khóa hoặc ngừng hoạt động."));
         if(!passwords.matches(request.currentPassword(),user.get("password_hash").toString()))throw new AuthException(HttpStatus.BAD_REQUEST,"CURRENT_PASSWORD_INVALID","Mật khẩu hiện tại không đúng.");
         if(passwords.matches(request.newPassword(),user.get("password_hash").toString()))throw new AuthException(HttpStatus.BAD_REQUEST,"PASSWORD_UNCHANGED","Mật khẩu mới phải khác mật khẩu khởi tạo.");
-        if(db.sql("SELECT COUNT(*) FROM users WHERE id=:id AND initial_password_expires_at<=UTC_TIMESTAMP(6)").param("id",actor.id()).query(Long.class).single()>0)
+        if(db.sql("SELECT COUNT(*) FROM users WHERE id=:id AND must_change_password=TRUE AND initial_password_expires_at<=UTC_TIMESTAMP(6)").param("id",actor.id()).query(Long.class).single()>0)
             throw new AuthException(HttpStatus.FORBIDDEN,"PASSWORD_SETUP_EXPIRED","Mật khẩu khởi tạo đã hết hạn. Liên hệ người quản trị để cấp lại.");
         db.sql("UPDATE users SET password_hash=:hash,must_change_password=FALSE,initial_password_expires_at=NULL,password_changed_at=UTC_TIMESTAMP(6) WHERE id=:id").param("hash",passwords.encode(request.newPassword())).param("id",actor.id()).update();
         audit.record(actor.id(),"INITIAL_PASSWORD_CHANGED","USER",actor.id(),"SUCCESS","Initial credential replaced; existing sessions revoked");

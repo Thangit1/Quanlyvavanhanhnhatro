@@ -85,7 +85,10 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
-    public ResponseEntity<ApiErrorResponse> handleUnsupportedMethod(org.springframework.web.HttpRequestMethodNotSupportedException exception) {
+    public ResponseEntity<ApiErrorResponse> handleUnsupportedMethod(org.springframework.web.HttpRequestMethodNotSupportedException exception, jakarta.servlet.http.HttpServletRequest request) {
+        // Only fixed auth paths; never log arbitrary paths, query, headers or bodies.
+        if(java.util.Set.of("/api/auth/login","/api/auth/refresh","/api/auth/logout","/api/auth/change-password","/api/auth/change-initial-password","/api/auth/password-setup","/api/auth/forgot-password","/api/auth/reset-password").contains(request.getRequestURI()))
+            log.warn("Authentication routing rejected method={} route={} status=405 code=METHOD_NOT_ALLOWED",request.getMethod(),request.getRequestURI());
         return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).headers(exception.getHeaders()).body(
                 ApiErrorResponse.of("Thao tác không được hỗ trợ trên tài nguyên này.", "METHOD_NOT_ALLOWED", List.of()));
     }
