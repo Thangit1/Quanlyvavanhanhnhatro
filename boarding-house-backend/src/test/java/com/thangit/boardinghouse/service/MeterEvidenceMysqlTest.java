@@ -51,7 +51,7 @@ class MeterEvidenceMysqlTest {
         legacyEvent=insert("INSERT INTO utility_meter_events(meter_id,old_code,new_code,old_reading,new_reading,reason,evidence_reference,actor_id) VALUES("+legacyMeter+",'INITIAL','LEGACY',0,100,'Legacy','Manual old record',"+owner.id()+")");
         var before=snapshot();Flyway.configure().dataSource(ds).target("50").load().migrate();assertThat(snapshot()).isEqualTo(before);
         guard=new RoomLifecycleGuard(db);meters=new RoomMeterService(db,guard);
-        evidence=new MeterEvidenceService(new MeterEvidenceRepository(db),guard,new PropertyImageStorage("D:/DATN/meter-validator-unused"));
+        evidence=new MeterEvidenceService(new MeterEvidenceRepository(db),guard,new PropertyImageStorage(System.getProperty("qa.artifact.root","../target")+"/unused-validator"));
         assertThat(evidence.history(owner,legacyRoom,0).getFirst()).containsEntry("evidence_reference","Manual old record");
         assertThat((List<?>)evidence.history(owner,legacyRoom,0).getFirst().get("evidenceFiles")).isEmpty();
         System.out.println("V49 -> V50 isolated schema retained: "+schema+" on 13319");

@@ -1,0 +1,158 @@
+[
+  {
+    "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/config/DepositEvidenceCleanup.java",
+    "sha256": "1D4E22039FC4C06A0F5634972D2733BDE2C161C4D0804A0E946CA1780AAA12D1"
+  },
+  {
+    "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/controller/DepositEvidenceController.java",
+    "sha256": "06FFC982D0B855F2E21C6BE9C9087CBB3D795720C8648DB90B7D7B77A1921D2B"
+  },
+  {
+    "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/controller/DepositLedgerController.java",
+    "sha256": "B41341163DEAFD07DA1B04ADCF8CE5884DDEA43475A9B12D6895BDE8E1578F05"
+  },
+  {
+    "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/controller/DepositTransferController.java",
+    "sha256": "893C8FD11B26630EECCC744060C8304EBAEDA96590996BB2172550F6CC127DC9"
+  },
+  {
+    "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/repository/DepositEvidenceRepository.java",
+    "sha256": "09F85F56D40C4EAA04AB31F580551F784C922E439E884485AE57A731D2739026"
+  },
+  {
+    "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/DepositEvidenceService.java",
+    "sha256": "3113EA8AB0E732B1E37AD06237C339DAB7E72E3A6E56BBB8420799C15B2A0A6E"
+  },
+  {
+    "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/DepositLedgerService.java",
+    "sha256": "17508656968169F53AF19D3577A59C4B3A207486D013F5C94CBE16B0D6DD56D9"
+  },
+  {
+    "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/DepositTransferService.java",
+    "sha256": "004768B92FB167A097995DF1F4061880CC15A27AA76BD56F872EA20B5BF3EE05"
+  },
+  {
+    "path": "boarding-house-backend/src/main/resources/db/migration/V53__Manual_deposit_evidence.sql",
+    "sha256": "D954B5332E3F227E52CBA2C5A1E865C1C1DA60723F8E787E49106A3862E3AC91"
+  },
+  {
+    "path": "boarding-house-backend/src/test/java/com/thangit/boardinghouse/controller/DepositLedgerControllerTest.java",
+    "sha256": "C6EF2FE0FFBA0C905E7F554327415E626EC554DBB08790EF7C29DC5FA44775AD"
+  },
+  {
+    "path": "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/CheckoutSettlementMysqlTest.java",
+    "sha256": "FCAA9BB5A03CE3F729ED44765BAD417F5FAF6B66322012786BE6BF64FDE50B13"
+  },
+  {
+    "path": "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/CheckoutWorkspaceMysqlTest.java",
+    "sha256": "A74DEDF505599B9EFB5482F95415BD5DF8966DEB1C45864482210AA78DF8F154"
+  },
+  {
+    "path": "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/ContractChangeMysqlTest.java",
+    "sha256": "7B994B97E67C40FD0F048E68BB204258954BCFC3F22876F823355808946396D1"
+  },
+  {
+    "path": "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/DepositLedgerMysqlTest.java",
+    "sha256": "7E3E0BFFCAD7160FE7307CC85EB2A1F70E777A57CFE118664BD797AFAE4F726C"
+  },
+  {
+    "path": "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/EmailDotenvConfigurationTest.java",
+    "sha256": "9D6BD89C8C6CF11D561AEAB7E54AA5040054E6FA0459E2D34150414CBE19A77A"
+  },
+  {
+    "path": "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/HandoverEvidenceMysqlTest.java",
+    "sha256": "0F133A0CD00A405C75AC49356E07EB92E6FBD81B1CAFAD82951C206AB7D0C0E5"
+  },
+  {
+    "path": "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/ManagementFinanceMysqlTest.java",
+    "sha256": "DFA5A1FAA585995A0C07C348A6CAF0E149C0F6E5A8EB3961EDA5EAF58B8ADCD9"
+  },
+  {
+    "path": "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/ManualDepositMysqlTest.java",
+    "sha256": "2662C683AE14B3B39D1A5C933835E063828C960224DBC90CD87344C3CFC4BE4E"
+  },
+  {
+    "path": "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/MeterEvidenceMysqlTest.java",
+    "sha256": "31BC8827753E1E50CE50D62E1D74DA09A262BA67B86A80EAA309B05220499F34"
+  },
+  {
+    "path": "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/OwnerAccountsMysqlTest.java",
+    "sha256": "3B59658EBD0C86CF4A0364CA2C38D6FA64D438E23EB57D34F4409E39806F008A"
+  },
+  {
+    "path": "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/Prompt17WorkflowHttpTest.java",
+    "sha256": "A28D14698FBBCFEE8318649DF38D78C7CAE65C67A6614A7B6A0625C24BFEA02D"
+  },
+  {
+    "path": "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/RoomLifecycleMysqlTest.java",
+    "sha256": "4B30CE60300AFC6622F673DA4A069CB3D6D7479D5E40FD4A289126FCCCFCA970"
+  },
+  {
+    "path": "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/SystemAcceptanceMysqlTest.java",
+    "sha256": "E45DE43B9E9B6D9B6103DB591948AA88BA212880EA04C1A5AF67D3E409185AA7"
+  },
+  {
+    "path": "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/V53RestoreRehearsalTest.java",
+    "sha256": "96734A2758D08C4C31DF5AE0F11540AEB8FD9553339DA76C81FE907243122FE2"
+  },
+  {
+    "path": "boarding-house-frontend/scripts/deposit-evidence-transport.test.cjs",
+    "sha256": "8466DAD8252CF9DA47B1B42D18137CA80E34629B778C9E6487AEA79A38F1A84B"
+  },
+  {
+    "path": "boarding-house-frontend/scripts/handover-evidence.test.cjs",
+    "sha256": "8CF1C21D281BEB309E916B65820FE0FB062473BC6C1D580BB65BAB70F3009E2F"
+  },
+  {
+    "path": "boarding-house-frontend/scripts/manual-deposit-browser.test.cjs",
+    "sha256": "6A750635A0FE89F2EE36AF5113B92648B2A54F966977FDF7B291F5DE016DDF6C"
+  },
+  {
+    "path": "boarding-house-frontend/scripts/property-structure-browser.test.cjs",
+    "sha256": "76DAE5A2E9F241B901EBA4302CA2EDA31E441DF96D01DF40EC7BA71B18FB98B1"
+  },
+  {
+    "path": "boarding-house-frontend/scripts/property-structure.test.cjs",
+    "sha256": "016B0B8960CCEA951068AB2AC0AAA4A554550BB2B681FE79E3AB78C05919E53D"
+  },
+  {
+    "path": "boarding-house-frontend/src/components/admin/properties/property-structure.tsx",
+    "sha256": "DC4A59DEFED23ABB7E68C30AF248BD3DEF39BEC07035506EC52448A5F7D24D15"
+  },
+  {
+    "path": "boarding-house-frontend/src/components/shared/deposit-ledger-panel.tsx",
+    "sha256": "6E62A7E28E7929C606EEE852754FD488770F199ABE5300E160C10EFAA0D95570"
+  },
+  {
+    "path": "boarding-house-frontend/src/components/shared/deposit-transfer-panel.tsx",
+    "sha256": "2FE76587C5BEFAEBD3A40FA3D5BB910EBECFD68CF9C331434D882B43F9028C21"
+  },
+  {
+    "path": "boarding-house-frontend/src/components/shared/handover-evidence.tsx",
+    "sha256": "786C52EA3AF8F717DC7C9A11F46BA5605478C34EBBF8F116D295C6B5E8165AEC"
+  },
+  {
+    "path": "boarding-house-frontend/src/hooks/use-deposit-ledger.ts",
+    "sha256": "0D2E63F9F832BED3A80B5655AA6E9F55F7EEBDCABD985C0CA2AFF4D6A0ABE584"
+  },
+  {
+    "path": "boarding-house-frontend/src/hooks/use-handover-evidence.ts",
+    "sha256": "B1F124B46403024298D5F338540A918315902B32E69DC974830016596CA0FB3E"
+  },
+  {
+    "path": "boarding-house-frontend/src/lib/backend-proxy.ts",
+    "sha256": "00F5F759EDBE9C05C97B0F3516452A9ED663546FBB447D79B8D7D1496D530412"
+  },
+  {
+    "path": "boarding-house-frontend/src/services/deposit-evidence.service.ts",
+    "sha256": "C43BBFB3658722112879E0E6BE6E17ADF90A7E6BDE8FAE4B5F325E4B5CDEEB33"
+  },
+  {
+    "path": "boarding-house-frontend/src/services/deposit-ledger.service.ts",
+    "sha256": "B6379DD00CF8701C6EE50A1A4C45F1DF65639661F2F1F925493F2B16C402AE9E"
+  },
+  {
+    "path": "boarding-house-frontend/src/services/handover-evidence.service.ts",
+    "sha256": "525BBBE3677AC3FE8C6C75417BAF0984E087FECF90AA3A42CE149DC555690B51"
+  }
+]

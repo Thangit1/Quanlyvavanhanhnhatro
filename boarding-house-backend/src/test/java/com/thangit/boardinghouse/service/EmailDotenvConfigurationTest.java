@@ -12,7 +12,8 @@ import org.springframework.test.context.ActiveProfiles;
 /** Checks actual local config imports without authenticating or sending mail. */
 @SpringBootTest(classes = EmailServiceTest.MailTestApplication.class,
         webEnvironment = SpringBootTest.WebEnvironment.NONE,
-        properties = "MAIL_BUSINESS_DELIVERY_ENABLED=false")
+        // Canonical application property also overrides a host APP_MAIL_BUSINESS_DELIVERY_ENABLED.
+        properties = {"MAIL_BUSINESS_DELIVERY_ENABLED=false", "app.mail.business-delivery-enabled=false"})
 @ActiveProfiles("local")
 class EmailDotenvConfigurationTest {
     @Autowired Environment environment;

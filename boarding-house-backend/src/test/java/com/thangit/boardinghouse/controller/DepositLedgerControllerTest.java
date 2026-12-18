@@ -16,7 +16,7 @@ class DepositLedgerControllerTest {
     final MockMvc mvc=MockMvcBuilders.standaloneSetup(new DepositLedgerController(service))
             .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
     final String cash="""
-        {"amount":500000,"method":"CASH","occurredAt":"2020-01-01T09:00:00","reference":null,"evidence":"PT-001","reason":"Thu cọc","reconciled":false}
+        {"amount":500000,"method":"CASH","occurredAt":"2020-01-01T09:00:00","reference":null,"evidence":"PT-001","reason":"Thu cọc","reconciled":true,"evidenceIds":[1]}
         """;
     @Test void collectionRequiresIdempotencyHeader()throws Exception {
         mvc.perform(post("/api/admin/deposit-ledger/1/collections").contentType(MediaType.APPLICATION_JSON).content(cash)).andExpect(status().isBadRequest());verifyNoInteractions(service);

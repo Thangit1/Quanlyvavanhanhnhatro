@@ -228,6 +228,8 @@ export async function proxyBackend(
     for (const key of [
       "content-type",
       "content-disposition",
+      "x-file-size",
+      "x-content-type-options",
       "retry-after",
       "allow",
       "x-request-id",

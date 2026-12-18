@@ -164,7 +164,7 @@ class OwnerAccountsMysqlTest {
         assertThat(f.db.sql("SELECT COUNT(*) FROM users WHERE email=:email").param("email",email).query(Long.class).single()).isEqualTo(1);
     }
     @Test void refundApprovalRequiresExplicitDelegation(){
-        var x=f.booking("1000");f.run(()->f.ledger.collect(f.accountant,x.deposit(),f.key(),f.cash("1000")));
+        var x=f.booking("1000");f.run(()->f.ledger.collect(f.accountant,x.deposit(),f.key(),f.cash(f.accountant,x.deposit(),"1000")));
         long refund=f.cancelAndRequest(x,"1000","0");
         forbidden(()->f.run(()->f.ledger.approveRefund(f.accountant,x.deposit(),refund)));
         f.run(()->service.assign(f.owner,3,assignment("ACCOUNTANT",List.of(x.property()),null,Set.of("can_record_payment","can_approve_refund"),false)));

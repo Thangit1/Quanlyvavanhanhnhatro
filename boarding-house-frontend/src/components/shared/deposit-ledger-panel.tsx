@@ -3,14 +3,25 @@ import { CurrencyInput } from "@/components/ui/number-input";
 import { DepositTransferPanel } from "./deposit-transfer-panel";
 
 import { useRef, useState, type FormEvent } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiClient, type ApiEnvelope } from "@/services/api-client";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  useDepositAccounts,
+  useDepositDetail,
+  useDepositActions,
+} from "@/hooks/use-deposit-ledger";
+import {
+  depositVietnamNow,
+  DEPOSIT_CONSENT,
+} from "@/services/deposit-ledger.service";
+import {
+  HandoverEvidenceInput,
+  EvidenceGalleryDisclosure,
+} from "./handover-evidence";
+import type { DepositEvidenceFile } from "@/services/deposit-evidence.service";
 import { useAuth } from "@/providers/auth-provider";
 import { apiErrorMessage } from "@/lib/api-error";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatDate } from "@/lib/format";
 
-type Row = Record<string, string | number | boolean | null>;
-type Detail = Row & { transactions: Row[]; refunds: Row[] };
 const input = "rounded-xl border border-border bg-card px-3 py-2 text-sm";
 const labels: Record<string, string> = {
   COLLECT: "Thực thu",
@@ -47,9 +58,15 @@ export function DepositLedgerPanel({
   const base = `/${portal}/deposit-ledger`;
   const { user } = useAuth();
   const client = useQueryClient();
+  const mutation = useDepositActions();
+  const [pictures, setPictures] = useState<DepositEvidenceFile[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [success, setSuccess] = useState("");
+  const consent = useRef<HTMLInputElement>(null);
   const [selected, setSelected] = useState<number>();
   const [view, setView] = useState("all");
   const [search, setSearch] = useState("");
+  const [historyPage, setHistoryPage] = useState(0);
   const inFlight = useRef(false);
   const [action, setAction] = useState<{
     kind: "collect" | "refund" | "pay" | "amend" | "transfer";
@@ -58,11 +75,7 @@ export function DepositLedgerPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const key = useRef("");
-  const list = useQuery({
-    queryKey: ["deposit-ledger", portal, user?.id, user?.activeRole],
-    queryFn: async () =>
-      (await apiClient.get<ApiEnvelope<Row[]>>(base)).data.data,
-  });
+  const list = useDepositAccounts(base, search);
   const rows = (list.data ?? []).filter(
     (r) =>
       (!contractId || Number(r.contract_id) === contractId) &&
@@ -74,13 +87,7 @@ export function DepositLedgerPanel({
         (view === "contract" && !!r.contract_id) ||
         (view === "supplement" && Number(r.remaining_deposit_due) > 0) ||
         (view === "refund" && Number(r.refund_due) > 0) ||
-        (view === "refunded" && Number(r.refunded_amount) > 0)) &&
-      (!search.trim() ||
-        Object.values(r).some((value) =>
-          String(value ?? "")
-            .toLocaleLowerCase("vi")
-            .includes(search.trim().toLocaleLowerCase("vi")),
-        )),
+        (view === "refunded" && Number(r.refunded_amount) > 0)),
   );
   const id = rows.some((r) => Number(r.id) === selected)
     ? selected
@@ -90,16 +97,11 @@ export function DepositLedgerPanel({
         ? Number(rows[0].id)
         : undefined;
   const current = rows.find((r) => Number(r.id) === id);
-  const detail = useQuery({
-    queryKey: ["deposit-ledger-detail", portal, user?.id, user?.activeRole, id],
-    enabled: !!id,
-    queryFn: async () =>
-      (await apiClient.get<ApiEnvelope<Detail>>(`${base}/${id}`)).data.data,
-  });
+  const detail = useDepositDetail(base, id, search, historyPage);
   const canWrite =
     portal !== "tenant" &&
     writeAllowed !== false &&
-    detail.data?.can_write !== false;
+    detail.data?.can_write === true;
   const canApprove =
     approvalAllowed !== false &&
     (user?.activeRole === "OWNER" || user?.activeRole === "MANAGER");
@@ -108,19 +110,25 @@ export function DepositLedgerPanel({
     (detail.data?.can_approve_refund != null
       ? Number(detail.data.can_approve_refund) === 1
       : canApprove);
+  function beginAction(next: NonNullable<typeof action>) {
+    if (busy || uploading) return;
+    setPictures([]);
+    key.current = "";
+    setAction(next);
+  }
   async function perform(path: string, payload?: unknown, idempotent = false) {
-    if (inFlight.current) return;
+    if (inFlight.current || uploading) return;
     inFlight.current = true;
     setBusy(true);
     setError("");
     try {
-      await apiClient.post(
-        `${base}/${id}/${path}`,
-        payload,
-        idempotent
-          ? { headers: { "Idempotency-Key": key.current } }
-          : undefined,
-      );
+      await mutation.mutateAsync({
+        path: `${base}/${id}/${path}`,
+        body: payload,
+        key: idempotent ? key.current : undefined,
+      });
+      setSuccess("Đã cập nhật sổ tiền cọc.");
+      setPictures([]);
       setAction(undefined);
       key.current = "";
       await client.invalidateQueries();
@@ -147,6 +155,13 @@ export function DepositLedgerPanel({
         amendment: value("evidence"),
         reason: value("reason"),
       });
+    if (
+      (action?.kind === "collect" || action?.kind === "pay") &&
+      (uploading || !pictures.length || !data.has("reconciled"))
+    ) {
+      setError("Cần ảnh minh chứng và xác nhận đã kiểm tra thực tế.");
+      return;
+    }
     key.current ||= crypto.randomUUID();
     if (action?.kind === "transfer")
       return perform(
@@ -171,6 +186,7 @@ export function DepositLedgerPanel({
         evidence: value("evidence"),
         reason: value("reason"),
         reconciled: data.has("reconciled"),
+        evidenceIds: pictures.map((f) => f.id),
       },
       true,
     );
@@ -217,11 +233,19 @@ export function DepositLedgerPanel({
       </div>
       <input
         aria-label="Tìm sổ cọc"
-        placeholder="Tìm mã hợp đồng, khách thuê hoặc phiếu giữ phòng"
+        placeholder="Tìm mã phiếu thu/chi, hợp đồng, giữ phòng hoặc mã tham chiếu"
         className={`${input} w-full`}
         value={search}
-        onChange={(e) => setSearch(e.target.value)}
+        onChange={(e) => {
+          setSearch(e.target.value);
+          setHistoryPage(0);
+        }}
       />
+      {success && (
+        <p role="status" className="text-sm text-success">
+          {success}
+        </p>
+      )}
       {(list.isError || detail.isError || error) && (
         <p role="alert" className="text-sm text-danger">
           {error || apiErrorMessage(list.error || detail.error)}
@@ -241,6 +265,7 @@ export function DepositLedgerPanel({
             value={id}
             onChange={(e) => {
               setSelected(Number(e.target.value));
+              setHistoryPage(0);
               setAction(undefined);
               setError("");
             }}
@@ -256,6 +281,16 @@ export function DepositLedgerPanel({
               </option>
             ))}
           </select>
+          {detail.data && (
+            <p className="text-sm">
+              Nghĩa vụ cọc:{" "}
+              {detail.data.collection_status === "FULL"
+                ? "Thu đủ"
+                : detail.data.collection_status === "PARTIAL"
+                  ? "Thu một phần"
+                  : "Chưa thu"}
+            </p>
+          )}
           {current && (
             <div className="grid gap-3 text-sm sm:grid-cols-3">
               {[
@@ -284,7 +319,7 @@ export function DepositLedgerPanel({
               Hệ thống chặn ghi sổ mới trên hồ sơ này.
             </p>
           )}
-          {detail.data && id && Number(detail.data.contract_id) > 0 && (
+          {detail.data && id && (
             <DepositTransferPanel
               key={id}
               portal={portal}
@@ -297,43 +332,46 @@ export function DepositLedgerPanel({
           {canWrite && current?.reconciliation_status === "VERIFIED" && (
             <div className="flex flex-wrap gap-2">
               <button
-                disabled={busy || detail.data?.collection_ready === false}
+                disabled={
+                  busy || uploading || detail.data?.collection_ready === false
+                }
                 className={input}
                 onClick={() => {
                   key.current = "";
-                  setAction({ kind: "collect" });
+                  setPictures([]);
+                  beginAction({ kind: "collect" });
                 }}
               >
                 Ghi nhận thực thu
               </button>
               <button
-                disabled={busy}
+                disabled={busy || uploading}
                 className={input}
-                onClick={() => setAction({ kind: "refund" })}
+                onClick={() => beginAction({ kind: "refund" })}
               >
                 Đề nghị hoàn / xử lý giữ chỗ
               </button>
               {canApprove && current.contract_id && (
                 <>
                   <button
-                    disabled={busy}
+                    disabled={busy || uploading}
                     className={input}
-                    onClick={() => setAction({ kind: "amend" })}
+                    onClick={() => beginAction({ kind: "amend" })}
                   >
                     Điều chỉnh cọc theo phụ lục
                   </button>
                   <button
-                    disabled={busy}
+                    disabled={busy || uploading}
                     className={input}
                     onClick={() => {
                       key.current = "";
-                      setAction({ kind: "transfer" });
+                      beginAction({ kind: "transfer" });
                     }}
                   >
                     Chuyển sang hợp đồng khác
                   </button>
                   <button
-                    disabled={busy}
+                    disabled={busy || uploading}
                     className={input}
                     onClick={() => void perform("close-checkout")}
                   >
@@ -345,9 +383,15 @@ export function DepositLedgerPanel({
           )}
           {action && (
             <form
+              key={`${id}-${action.kind}-${action.refundId ?? ""}`}
               onSubmit={submit}
-              onChange={() => {
+              onChange={(e) => {
                 key.current = "";
+                if (
+                  consent.current &&
+                  !consent.current.contains(e.target as Node)
+                )
+                  consent.current.checked = false;
               }}
               className="grid gap-3 rounded-xl border border-border p-4 sm:grid-cols-2"
             >
@@ -419,6 +463,7 @@ export function DepositLedgerPanel({
                       className={`${input} mt-1 w-full`}
                       type="datetime-local"
                       step="1"
+                      defaultValue={depositVietnamNow()}
                       name="at"
                       required
                     />
@@ -426,16 +471,21 @@ export function DepositLedgerPanel({
                   <input
                     className={input}
                     name="reference"
-                    placeholder="Mã giao dịch ngân hàng"
+                    placeholder="Mã chuyển khoản / phiếu giấy (không bắt buộc)"
                     maxLength={100}
                   />
                   <label className="text-sm">
-                    <input name="reconciled" type="checkbox" /> Đã đối soát giao
-                    dịch ngân hàng thực tế
+                    <input
+                      ref={consent}
+                      name="reconciled"
+                      type="checkbox"
+                      required
+                    />{" "}
+                    {DEPOSIT_CONSENT}
                   </label>
                 </>
               )}
-              {action.kind !== "refund" && (
+              {(action.kind === "amend" || action.kind === "transfer") && (
                 <input
                   className={input}
                   name="evidence"
@@ -448,20 +498,54 @@ export function DepositLedgerPanel({
                   required
                 />
               )}
+              {(action.kind === "collect" || action.kind === "pay") && id && (
+                <div className="sm:col-span-2 space-y-2">
+                  <p className="text-sm">
+                    Mã phiếu (thời gian Việt Nam)
+                    <input
+                      readOnly
+                      className={input + " w-full"}
+                      value="Cấp khi xác nhận thành công"
+                    />
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Tiền mặt: đính kèm phiếu giấy. Chuyển khoản: đính kèm ảnh
+                    giao dịch; mã ngân hàng không bắt buộc.
+                  </p>
+                  <HandoverEvidenceInput
+                    kind="deposit"
+                    contract={id}
+                    files={pictures}
+                    disabled={busy || uploading}
+                    onBusyChange={setUploading}
+                    onChange={(files) => {
+                      setPictures(files);
+                      key.current = "";
+                      if (consent.current) consent.current.checked = false;
+                    }}
+                  />
+                </div>
+              )}
               <input
                 className={input}
                 name="reason"
                 placeholder="Lý do / căn cứ thỏa thuận"
-                required
+                required={action.kind !== "collect" && action.kind !== "pay"}
                 maxLength={1000}
               />
               <div className="flex gap-2">
-                <button disabled={busy} className={input}>
-                  {busy ? "Đang ghi sổ..." : "Xác nhận"}
+                <button disabled={busy || uploading} className={input}>
+                  {busy
+                    ? "Đang ghi sổ..."
+                    : action.kind === "collect"
+                      ? "Xác nhận đã thu tiền"
+                      : action.kind === "pay"
+                        ? "Xác nhận thực chi"
+                        : "Xác nhận"}
                 </button>
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || uploading}
                   className={input}
                   onClick={() => setAction(undefined)}
                 >
@@ -484,7 +568,7 @@ export function DepositLedgerPanel({
               <span>{r.reason}</span>
               {canApproveRefund && r.status === "REQUESTED" && (
                 <button
-                  disabled={busy}
+                  disabled={busy || uploading}
                   className={input}
                   onClick={() => void perform(`refunds/${r.id}/approve`)}
                 >
@@ -494,11 +578,11 @@ export function DepositLedgerPanel({
               {canWrite &&
                 ["APPROVED", "PARTIAL"].includes(String(r.status)) && (
                   <button
-                    disabled={busy}
+                    disabled={busy || uploading}
                     className={input}
                     onClick={() => {
                       key.current = "";
-                      setAction({ kind: "pay", refundId: Number(r.id) });
+                      beginAction({ kind: "pay", refundId: Number(r.id) });
                     }}
                   >
                     Ghi nhận thực chi
@@ -525,23 +609,70 @@ export function DepositLedgerPanel({
                 <tbody>
                   {detail.data?.transactions.map((t) => (
                     <tr key={String(t.id)} className="border-t">
-                      <td className="p-2">{t.transaction_code}</td>
+                      <td className="p-2" title={String(t.transaction_code)}>
+                        {String(t.transaction_code).startsWith("DCC-")
+                          ? String(t.transaction_code).replace(/-(OUT|IN)$/, "")
+                          : t.transaction_code}
+                      </td>
                       <td>
                         {labels[String(t.transaction_type)] ??
                           t.transaction_type}
                       </td>
                       <td>{formatCurrency(Number(t.amount))}</td>
-                      <td>{t.transacted_at}</td>
-                      <td>{t.evidence ?? t.reason}</td>
+                      <td>
+                        {t.transacted_at &&
+                          formatDate(String(t.transacted_at), true)}
+                      </td>
+                      <td className="min-w-48">
+                        <p>{t.reference_code}</p>
+                        <p>{t.evidence || t.reason}</p>
+                        <p>
+                          {t.payment_method === "CASH"
+                            ? "Tiền mặt"
+                            : t.payment_method === "BANK_TRANSFER"
+                              ? "Chuyển khoản"
+                              : "Nội bộ"}{" "}
+                          · {t.confirmer_name} ·{" "}
+                          {t.confirmed_at &&
+                            formatDate(String(t.confirmed_at), true)}
+                        </p>
+                        <EvidenceGalleryDisclosure
+                          kind="deposit"
+                          files={t.images ?? []}
+                        />
+                      </td>
                       <td>
                         {t.status === "CONFIRMED"
-                          ? "Đã ghi sổ"
+                          ? t.confirmation_mode === "MANUAL"
+                            ? "Đã xác nhận thủ công"
+                            : "Đã ghi sổ (lịch sử / nội bộ)"
                           : "Cần đối soát"}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              <div className="flex items-center gap-3 py-3 text-sm">
+                <button
+                  type="button"
+                  className={input}
+                  disabled={historyPage === 0 || detail.isFetching}
+                  onClick={() => setHistoryPage(historyPage - 1)}
+                >
+                  Trước
+                </button>
+                <span>Trang {historyPage + 1}</span>
+                <button
+                  type="button"
+                  className={input}
+                  disabled={
+                    !detail.data?.transaction_has_more || detail.isFetching
+                  }
+                  onClick={() => setHistoryPage(historyPage + 1)}
+                >
+                  Sau
+                </button>
+              </div>
             </div>
           </details>
         </>

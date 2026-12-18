@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 
 /** All changes to held money are posted to the existing deposit ledger in one transaction. */
 @Service
@@ -25,9 +26,11 @@ public class DepositLedgerService {
     @org.springframework.beans.factory.annotation.Autowired public void delivery(ContractDeliveryService delivery){this.delivery=delivery;}
     public record Cash(@NotNull @DecimalMin("0.01") @Digits(integer=13,fraction=2) BigDecimal amount,
             @NotBlank @Pattern(regexp="CASH|BANK_TRANSFER") String method,
-            @NotNull @PastOrPresent LocalDateTime occurredAt,
-            @Size(max=100) String reference, @NotBlank @Size(max=500) String evidence,
-            @NotBlank @Size(max=1000) String reason, boolean reconciled) {}
+            @NotNull LocalDateTime occurredAt,
+            @Size(max=100) String reference, @Size(max=500) String evidence,
+            @Size(max=1000) String reason, boolean reconciled, List<@Positive Long> evidenceIds) {
+        public Cash(BigDecimal amount,String method,LocalDateTime occurredAt,String reference,String evidence,String reason,boolean reconciled){this(amount,method,occurredAt,reference,evidence,reason,reconciled,List.of());}
+    }
     public record Refund(@NotNull @DecimalMin("0") @Digits(integer=13,fraction=2) BigDecimal amount,
             @NotNull @DecimalMin("0") @Digits(integer=13,fraction=2) BigDecimal retainedAmount,
             @NotBlank @Size(max=1000) String reason) {}
@@ -47,7 +50,10 @@ public class DepositLedgerService {
     }
 
     @Transactional(readOnly=true)
-    public List<Map<String,Object>> accounts(AuthenticatedUser p) {
+    public List<Map<String,Object>> accounts(AuthenticatedUser p) {return accounts(p,"");}
+    @Transactional(readOnly=true)
+    public List<Map<String,Object>> accounts(AuthenticatedUser p,String keyword) {
+        if(keyword==null||keyword.length()>128)throw fail("DEPOSIT_SEARCH_INVALID","Từ khóa quá dài.");
         requireUser(p);
         if(p.activeRole()==RoleCode.ACCOUNTANT&&!accounting.profileExists(p.id()))throw new AuthException(HttpStatus.FORBIDDEN,"ACCOUNTANT_ACCESS_DENIED","Hồ sơ kế toán không còn hiệu lực.");
         String scope=switch(p.activeRole()) {
@@ -67,11 +73,14 @@ public class DepositLedgerService {
               COALESCE((SELECT SUM(t.amount) FROM deposit_transactions t WHERE t.deposit_id=d.id AND t.status='CONFIRMED' AND t.transaction_type IN ('DEDUCT','FORFEIT')),0) deducted_amount,
               COALESCE((SELECT SUM(t.amount) FROM deposit_transactions t WHERE t.deposit_id=d.id AND t.status='CONFIRMED' AND t.transaction_type IN ('COLLECT','TRANSFER_IN')),0) received_amount
             FROM tenant_deposits d LEFT JOIN contracts c ON c.id=d.contract_id LEFT JOIN rental_bookings b ON b.id=d.booking_id WHERE
-            """+scope+" ORDER BY d.id DESC").param("user",p.id()).query().listOfRows();
+            """+scope+" AND (:q='%%' OR LOWER(COALESCE(c.code,b.code,'')) LIKE :q OR EXISTS(SELECT 1 FROM deposit_transactions st WHERE st.deposit_id=d.id AND (LOWER(st.transaction_code) LIKE :q OR LOWER(COALESCE(st.reference_code,'')) LIKE :q))) ORDER BY d.id DESC").param("q","%"+keyword.trim().toLowerCase(Locale.ROOT)+"%").param("user",p.id()).query().listOfRows();
     }
 
     @Transactional(readOnly=true)
-    public Map<String,Object> detail(AuthenticatedUser p,long id) {
+    public Map<String,Object> detail(AuthenticatedUser p,long id) {return detail(p,id,"",0);}
+    @Transactional(readOnly=true)
+    public Map<String,Object> detail(AuthenticatedUser p,long id,String keyword,int page) {
+        if(page<0||page>10000||keyword==null||keyword.length()>128)throw fail("DEPOSIT_SEARCH_INVALID","Điều kiện tra cứu không hợp lệ.");
         Map<String,Object> d=account(p,id,false);
         Map<String,Object> result=new LinkedHashMap<>(d);
         long property=((Number)d.get("property_id")).longValue();
@@ -79,14 +88,20 @@ public class DepositLedgerService {
         boolean managerApprove=p.activeRole()==RoleCode.MANAGER&&jdbc.sql("SELECT EXISTS(SELECT 1 FROM manager_property_capabilities WHERE manager_id=:actor AND property_id=:property AND capability='DEPOSIT_APPROVE')").param("actor",p.id()).param("property",property).query(Boolean.class).single();
         result.put("can_write",p.activeRole()==RoleCode.OWNER||managerWrite||p.activeRole()==RoleCode.ACCOUNTANT&&accounting.permission(p.id(),"can_record_payment"));
         result.put("can_approve_refund",p.activeRole()==RoleCode.OWNER||managerApprove||p.activeRole()==RoleCode.ACCOUNTANT&&accounting.permission(p.id(),"can_approve_refund")?1:0);
-        result.put("transactions",jdbc.sql("SELECT * FROM deposit_transactions WHERE deposit_id=:id ORDER BY id DESC").param("id",id).query().listOfRows());
+        var transactions=jdbc.sql("SELECT t.*,u.full_name confirmer_name FROM deposit_transactions t LEFT JOIN users u ON u.id=t.confirmed_by WHERE t.deposit_id=:id AND (:q='%%' OR LOWER(t.transaction_code) LIKE :q OR LOWER(COALESCE(t.reference_code,'')) LIKE :q OR EXISTS(SELECT 1 FROM contracts sc WHERE sc.id=:contract AND LOWER(sc.code) LIKE :q)) ORDER BY t.id DESC LIMIT 21 OFFSET :offset").param("id",id).param("contract",d.get("contract_id")).param("q","%"+keyword.trim().toLowerCase(Locale.ROOT)+"%").param("offset",page*20).query().listOfRows();
+        var evidence=new com.thangit.boardinghouse.repository.DepositEvidenceRepository(jdbc);
+        for(var transaction:transactions)transaction.put("images",evidence.files("transaction_id",num(transaction,"id")));
+        result.put("transaction_has_more",transactions.size()>20);
+        result.put("transactions",transactions.stream().limit(20).toList());
+        result.put("collection_status",money(d,"balance_amount").compareTo(money(d,"required_amount"))>=0?"FULL":money(d,"balance_amount").signum()<=0?"UNPAID":"PARTIAL");
         result.put("collection_ready",d.get("contract_id")==null||onboarding.directDepositReady(num(d,"contract_id")));
         result.put("refunds",jdbc.sql("SELECT * FROM deposit_refund_requests WHERE deposit_id=:id ORDER BY id DESC").param("id",id).query().listOfRows());
         return result;
     }
 
-    @Transactional
-    public Map<String,Object> collect(AuthenticatedUser p,long id,String key,Cash r) {
+    @Transactional(isolation=Isolation.READ_COMMITTED)
+    public Map<String,Object> collect(AuthenticatedUser p,long id,String key,Cash r) {return collectRequest(p,id,key,r,null);}
+    Map<String,Object> collectRequest(AuthenticatedUser p,long id,String key,Cash r,Long request) {
         writer(p);Map<String,Object> d=account(p,id,true);verified(d);cash(r);open(d,r.occurredAt().toLocalDate());
         String fingerprint=hash("COLLECT|"+id+"|"+r);
         var prior=replay(key,fingerprint);if(prior.isPresent())return prior.get();
@@ -103,6 +118,7 @@ public class DepositLedgerService {
         }
         if(r.amount().compareTo(money(d,"required_amount").subtract(money(d,"balance_amount")))>0)throw fail("DEPOSIT_EXCEEDS_REQUIRED","Số thu vượt khoản cọc còn thiếu.");
         long tx=post(d,"COLLECT",r.amount(),p.id(),key,fingerprint,r,null,null,null);
+        DepositEvidenceService.attach(jdbc,p,id,r.evidenceIds(),request,tx);
         if(d.get("booking_id")!=null)jdbc.sql("UPDATE rental_bookings SET deposit_status=CASE WHEN :balance>=deposit_amount THEN 'PAID' ELSE 'PARTIAL' END,status=CASE WHEN :balance>=deposit_amount THEN 'DEPOSITED' ELSE status END,version=version+1 WHERE id=:id")
                 .param("balance",money(d,"balance_amount").add(r.amount())).param("id",d.get("booking_id")).update();
         if(d.get("booking_id")!=null&&!"DEPOSITED".equals(bookingBefore)&&money(d,"balance_amount").add(r.amount()).compareTo(money(d,"required_amount"))>=0)
@@ -110,7 +126,7 @@ public class DepositLedgerService {
         return transaction(tx);
     }
 
-    @Transactional
+    @Transactional(isolation=Isolation.READ_COMMITTED)
     public long requestRefund(AuthenticatedUser p,long id,Refund r) {
         writer(p);Map<String,Object>d=account(p,id,true);verified(d);open(d,com.thangit.boardinghouse.service.BusinessTime.today());
         if(r.amount().signum()<0||r.retainedAmount().signum()<0||r.amount().add(r.retainedAmount()).signum()<=0)throw fail("REFUND_AMOUNT_INVALID","Số tiền hoàn/giữ lại không hợp lệ.");
@@ -130,7 +146,7 @@ public class DepositLedgerService {
         long request=kh.getKey().longValue();accounting.audit(num(d,"property_id"),p.id(),"DEPOSIT_REFUND",request,"REQUESTED",r.reason());return request;
     }
 
-    @Transactional
+    @Transactional(isolation=Isolation.READ_COMMITTED)
     public void approveRefund(AuthenticatedUser p,long id,long requestId) {
         requireUser(p);if(p.activeRole()==RoleCode.ACCOUNTANT){if(!accounting.permission(p.id(),"can_approve_refund"))throw new AuthException(HttpStatus.FORBIDDEN,"DEPOSIT_APPROVAL_DENIED","Chưa được ủy quyền duyệt hoàn cọc.");}else approver(p);var d=account(p,id,true);approvalCapability(p,d);verified(d);open(d,com.thangit.boardinghouse.service.BusinessTime.today());var r=refund(id,requestId);
         requireNoCheckoutDispute(d);
@@ -143,7 +159,7 @@ public class DepositLedgerService {
         accounting.audit(num(d,"property_id"),p.id(),"DEPOSIT_REFUND",requestId,"APPROVED",r.get("reason").toString());
     }
 
-    @Transactional
+    @Transactional(isolation=Isolation.READ_COMMITTED)
     public Map<String,Object> payRefund(AuthenticatedUser p,long id,long requestId,String key,Cash r) {
         writer(p);var d=account(p,id,true);verified(d);cash(r);open(d,r.occurredAt().toLocalDate());
         requireNoCheckoutDispute(d);
@@ -154,13 +170,14 @@ public class DepositLedgerService {
         if(r.amount().compareTo(money(f,"amount").subtract(money(f,"paid_amount")))>0||r.amount().compareTo(money(d,"balance_amount"))>0)throw fail("REFUND_EXCEEDS_BALANCE","Số hoàn vượt nghĩa vụ hoặc số dư.");
         Long checkoutId=f.get("checkout_id")==null?null:num(f,"checkout_id");
         long tx=post(d,"REFUND",r.amount(),p.id(),key,fingerprint,r,null,checkoutId,requestId);
+        DepositEvidenceService.attach(jdbc,p,id,r.evidenceIds(),null,tx);
         jdbc.sql("UPDATE deposit_refund_requests SET status=CASE WHEN paid_amount+:amount=amount THEN 'PAID' ELSE 'PARTIAL' END,paid_amount=paid_amount+:amount WHERE id=:id")
                 .param("amount",r.amount()).param("id",requestId).update();
-        if(d.get("tenant_id")!=null)accounting.notifyPayment(num(d,"tenant_id"),"Đã thực hiện hoàn cọc",r.amount().toPlainString()+" VNĐ; chứng từ "+r.evidence());
+        if(d.get("tenant_id")!=null)accounting.notifyPayment(num(d,"tenant_id"),"Đã thực hiện hoàn cọc",r.amount().toPlainString()+" VNĐ; phiếu chi "+transaction(tx).get("transaction_code"));
         return transaction(tx);
     }
 
-    @Transactional
+    @Transactional(isolation=Isolation.READ_COMMITTED)
     public void requirement(AuthenticatedUser p,long id,Requirement r) {
         approver(p);var d=account(p,id,true);approvalCapability(p,d);verified(d);open(d,com.thangit.boardinghouse.service.BusinessTime.today());
         if(d.get("contract_id")==null||pending(id).signum()>0)throw fail("DEPOSIT_AMENDMENT_INVALID","Chỉ điều chỉnh cọc hợp đồng chưa chờ hoàn.");
@@ -175,7 +192,7 @@ public class DepositLedgerService {
         onboarding.recordVersion(num(d,"contract_id"),p.id(),r.reason());
     }
 
-    @Transactional
+    @Transactional(isolation=Isolation.READ_COMMITTED)
     public Map<String,Object> transferContract(AuthenticatedUser p,long id,String key,Transfer r) {return transferContract(p,id,key,r,false);}
     private Map<String,Object> transferContract(AuthenticatedUser p,long id,String key,Transfer r,boolean settledMove) {
         approver(p);if(id==r.targetDepositId())throw fail("DEPOSIT_TRANSFER_INVALID","Không được chuyển vào chính sổ nguồn.");
@@ -196,14 +213,15 @@ public class DepositLedgerService {
         jdbc.sql("UPDATE contracts SET deposit_amount=:amount WHERE id=:id").param("amount",required).param("id",source.get("contract_id")).update();
         jdbc.sql("UPDATE tenant_deposits SET required_amount=:amount,version=version+1 WHERE id=:id").param("amount",required).param("id",id).update();
         long out=post(source,"TRANSFER_OUT",r.amount(),p.id(),key,fingerprint,null,r.targetDepositId(),null,null);
-        post(target,"TRANSFER_IN",r.amount(),p.id(),"transfer-in-"+out,hash("transfer-in-"+out),null,id,null,null);
+        long incoming=post(target,"TRANSFER_IN",r.amount(),p.id(),"transfer-in-"+out,hash("transfer-in-"+out),null,id,null,null);
+        transferDocument(out,incoming,p.id());
         accounting.audit(num(source,"property_id"),p.id(),"DEPOSIT",id,"CONTRACT_TRANSFER_APPROVED","Đích "+r.targetDepositId()+"; cọc nguồn mới "+required+"; phụ lục "+r.amendment()+"; "+r.reason());
         onboarding.recordVersion(num(source,"contract_id"),p.id(),r.reason());
         return transaction(out);
     }
 
     /** Called only with the mutually confirmed move agreement and both contracts scoped by the caller. */
-    @Transactional public Map<String,Object> transferSettledMove(AuthenticatedUser p,long sourceContract,long targetContract,String key,BigDecimal amount,String amendment,String reason){
+    @Transactional(isolation=Isolation.READ_COMMITTED) public Map<String,Object> transferSettledMove(AuthenticatedUser p,long sourceContract,long targetContract,String key,BigDecimal amount,String amendment,String reason){
         approver(p);var source=byContract(sourceContract);var target=byContract(targetContract);account(p,num(source,"id"),true);account(p,num(target,"id"),true);requireNoCheckoutDispute(source);
         approvalCapability(p,source);approvalCapability(p,target);
         if(jdbc.sql("SELECT COUNT(*) FROM rental_checkouts WHERE contract_id=:id AND actual_checkout_at IS NOT NULL AND settlement_applied_at IS NOT NULL AND status='SETTLEMENT'").param("id",sourceContract).query(Long.class).single()!=1||settlementDebt(sourceContract).signum()>0)throw fail("TRANSFER_SETTLEMENT_REQUIRED","Cần bàn giao và xử lý hết nợ cũ trước điều chuyển.");
@@ -216,7 +234,7 @@ public class DepositLedgerService {
     }
 
     // Called inside the lifecycle transaction, with booking/contract locks already held.
-    @Transactional
+    @Transactional(isolation=Isolation.READ_COMMITTED)
     public void transferBooking(long bookingId,long contractId,BigDecimal agreedAmount,long actor) {
         var source=byBooking(bookingId);verified(source);
         jdbc.sql("INSERT INTO tenant_deposits(contract_id,property_id,tenant_id,required_amount) SELECT c.id,r.property_id,c.tenant_id,c.deposit_amount FROM contracts c JOIN rooms r ON r.id=c.room_id WHERE c.id=:id")
@@ -226,8 +244,9 @@ public class DepositLedgerService {
         if(amount.signum()<0||amount.compareTo(available)>0||amount.compareTo(money(target,"required_amount"))>0)throw fail("RESERVATION_EXCESS_AGREEMENT_REQUIRED","Cần chỉ rõ số giữ chỗ được chuyển theo thỏa thuận, trong phạm vi số thực nhận và cọc hợp đồng.");
         if(amount.signum()>0) {
             open(source,com.thangit.boardinghouse.service.BusinessTime.today());
-            post(source,"TRANSFER_OUT",amount,actor,"booking-out-"+bookingId,hash("out-"+bookingId),null,num(target,"id"),null,null);
-            post(target,"TRANSFER_IN",amount,actor,"booking-in-"+bookingId,hash("in-"+bookingId),null,num(source,"id"),null,null);
+            long outgoing=post(source,"TRANSFER_OUT",amount,actor,"booking-out-"+bookingId,hash("out-"+bookingId),null,num(target,"id"),null,null);
+            long incoming=post(target,"TRANSFER_IN",amount,actor,"booking-in-"+bookingId,hash("in-"+bookingId),null,num(source,"id"),null,null);
+            transferDocument(outgoing,incoming,actor);
         }
         jdbc.sql("UPDATE rental_bookings SET deposit_status=:status WHERE id=:id").param("status",available.compareTo(amount)>0?"PARTIALLY_TRANSFERRED":"TRANSFERRED").param("id",bookingId).update();
     }
@@ -284,7 +303,7 @@ public class DepositLedgerService {
                 .param("refund",refund).param("debt",total.subtract(deduction)).param("id",checkoutId).update();
     }
 
-    @Transactional
+    @Transactional(isolation=Isolation.READ_COMMITTED)
     public void closeCheckout(AuthenticatedUser p,long id) {
         approver(p);var d=account(p,id,true);approvalCapability(p,d);verified(d);open(d,com.thangit.boardinghouse.service.BusinessTime.today());
         if(d.get("contract_id")==null)throw fail("CONTRACT_REQUIRED","Sổ cọc không thuộc hợp đồng.");
@@ -320,9 +339,10 @@ public class DepositLedgerService {
     private void approver(AuthenticatedUser p) {requireUser(p);if(!Set.of(RoleCode.OWNER,RoleCode.MANAGER).contains(p.activeRole()))throw new AuthException(HttpStatus.FORBIDDEN,"DEPOSIT_APPROVAL_DENIED","Cần chủ nhà hoặc quản lý duyệt.");}
     private void requireUser(AuthenticatedUser p) {if(p==null)throw new AuthException(HttpStatus.UNAUTHORIZED,"AUTH_REQUIRED","Cần đăng nhập.");}
     private void approvalCapability(AuthenticatedUser p,Map<String,Object> d){if(p.activeRole()==RoleCode.MANAGER)new com.thangit.boardinghouse.security.PropertyAuthorization(jdbc,new com.thangit.boardinghouse.security.SecurityAudit(jdbc)).require(p,num(d,"property_id"),com.thangit.boardinghouse.security.PropertyAuthorization.Capability.DEPOSIT_APPROVE);}
+    // These must be current locking reads, including when invoked inside an outer REPEATABLE READ transaction.
     public void verified(Map<String,Object>d) {
         if(!"VERIFIED".equals(d.get("reconciliation_status")))throw fail("DEPOSIT_RECONCILIATION_REQUIRED","Sổ cọc cần đối soát chứng từ lịch sử trước khi ghi sổ.");
-        BigDecimal ledger=jdbc.sql("SELECT COALESCE(SUM(CASE WHEN transaction_type IN ('COLLECT','TRANSFER_IN') THEN amount ELSE -amount END),0) FROM deposit_transactions WHERE deposit_id=:id AND status='CONFIRMED'")
+        BigDecimal ledger=jdbc.sql("SELECT COALESCE(SUM(CASE WHEN transaction_type IN ('COLLECT','TRANSFER_IN') THEN amount ELSE -amount END),0) FROM deposit_transactions WHERE deposit_id=:id AND status='CONFIRMED' FOR UPDATE")
                 .param("id",d.get("id")).query(BigDecimal.class).single();
         if(ledger.compareTo(money(d,"balance_amount"))!=0)throw fail("DEPOSIT_LEDGER_MISMATCH","Số dư không khớp sổ giao dịch; cần đối soát.");
         if(d.get("contract_id")!=null) {
@@ -336,27 +356,40 @@ public class DepositLedgerService {
                 .param("property",d.get("property_id")).param("date",date).query(String.class).list();
         if(statuses.contains("CLOSED"))throw fail("ACCOUNTING_PERIOD_CLOSED","Kỳ kế toán đã khóa.");
     }
-    private void cash(Cash r) {if(r.amount()==null||r.amount().signum()<=0||r.amount().scale()>2||r.occurredAt()==null||r.occurredAt().isAfter(com.thangit.boardinghouse.service.BusinessTime.now())||!Set.of("CASH","BANK_TRANSFER").contains(r.method())||r.evidence()==null||r.evidence().isBlank())throw fail("DEPOSIT_CASH_INVALID","Thiếu thông tin hoặc chứng từ giao dịch thực tế.");if("BANK_TRANSFER".equals(r.method())&&(!r.reconciled()||r.reference()==null||r.reference().isBlank()))throw fail("BANK_RECONCILIATION_REQUIRED","Chuyển khoản phải có mã giao dịch đã đối soát.");}
-    private Optional<Map<String,Object>> replay(String key,String fingerprint) {if(key==null||key.isBlank()||key.length()>100)throw fail("IDEMPOTENCY_KEY_REQUIRED","Cần Idempotency-Key hợp lệ.");var prior=jdbc.sql("SELECT * FROM deposit_transactions WHERE idempotency_key=:key").param("key",key).query(DepositLedgerService::row).optional();if(prior.isPresent()&&!fingerprint.equals(prior.get().get("request_fingerprint")))throw fail("IDEMPOTENCY_KEY_REUSED","Khóa đã dùng với nội dung khác.");return prior;}
-    private BigDecimal pending(long id) {return jdbc.sql("SELECT COALESCE(SUM(amount-paid_amount+CASE WHEN status='REQUESTED' THEN retained_amount ELSE 0 END),0) FROM deposit_refund_requests WHERE deposit_id=:id AND status IN ('REQUESTED','APPROVED','PARTIAL')").param("id",id).query(BigDecimal.class).single();}
+    private void cash(Cash r) {
+        if(r==null||r.amount()==null||r.amount().signum()<=0||r.amount().scale()>2||r.amount().precision()-r.amount().scale()>13||r.occurredAt()==null||r.occurredAt().isAfter(BusinessTime.now())||r.method()==null||!Set.of("CASH","BANK_TRANSFER").contains(r.method())||!r.reconciled()||r.evidenceIds()==null||r.evidenceIds().isEmpty()||r.evidenceIds().size()>20)throw fail("DEPOSIT_MANUAL_CONFIRMATION_REQUIRED","Cần số tiền, thời gian, ảnh minh chứng và xác nhận đã kiểm tra thực tế.");
+        if(r.reference()!=null&&r.reference().length()>100||r.reason()!=null&&r.reason().length()>1000)throw fail("DEPOSIT_CASH_INVALID","Thông tin giao dịch quá dài.");
+    }
+    public Map<String,Object> evidenceAccess(AuthenticatedUser p,long id,boolean write){if(write&&p!=null&&p.activeRole()!=RoleCode.TENANT)writer(p);return account(p,id,write);}
+    public Map<String,Object> reviewAccount(AuthenticatedUser p,long id){writer(p);return account(p,id,true);}
+    private Optional<Map<String,Object>> replay(String key,String fingerprint) {if(key==null||key.isBlank()||key.length()>100)throw fail("IDEMPOTENCY_KEY_REQUIRED","Cần Idempotency-Key hợp lệ.");var prior=jdbc.sql("SELECT * FROM deposit_transactions WHERE idempotency_key=:key FOR UPDATE").param("key",key).query(DepositLedgerService::row).optional();if(prior.isPresent()&&!fingerprint.equals(prior.get().get("request_fingerprint")))throw fail("IDEMPOTENCY_KEY_REUSED","Khóa đã dùng với nội dung khác.");return prior;}
+    private BigDecimal pending(long id) {return jdbc.sql("SELECT COALESCE(SUM(amount-paid_amount+CASE WHEN status='REQUESTED' THEN retained_amount ELSE 0 END),0) FROM deposit_refund_requests WHERE deposit_id=:id AND status IN ('REQUESTED','APPROVED','PARTIAL') FOR UPDATE").param("id",id).query(BigDecimal.class).single();}
     private Map<String,Object> refund(long deposit,long id) {return jdbc.sql("SELECT * FROM deposit_refund_requests WHERE id=:id AND deposit_id=:deposit FOR UPDATE").param("id",id).param("deposit",deposit).query(DepositLedgerService::row).optional().orElseThrow(()->fail("REFUND_NOT_FOUND","Không tìm thấy đề nghị hoàn trong sổ cọc."));}
     private Map<String,Object> transaction(long id) {return jdbc.sql("SELECT * FROM deposit_transactions WHERE id=:id").param("id",id).query().singleRow();}
     public long post(Map<String,Object>d,String type,BigDecimal amount,long actor,String key,String fingerprint,Cash cash,Long related,Long checkout,Long refund) {
         BigDecimal signed=Set.of("COLLECT","TRANSFER_IN").contains(type)?amount:amount.negate();
         if(money(d,"balance_amount").add(signed).signum()<0)throw fail("DEPOSIT_INSUFFICIENT","Số dư cọc không đủ.");
         Long owner=jdbc.sql("SELECT owner_id FROM properties WHERE id=:id").param("id",d.get("property_id")).query(Long.class).single();
-        String referenceKey=cash!=null&&"BANK_TRANSFER".equals(cash.method())?owner+"|"+type+"|"+cash.reference().trim():null;
-        if(referenceKey!=null&&"COLLECT".equals(type)&&jdbc.sql("SELECT COUNT(*) FROM payments py JOIN properties p ON p.id=py.property_id WHERE p.owner_id=:owner AND py.payment_method='BANK_TRANSFER' AND TRIM(py.reference_code)=:reference")
+        String referenceKey=cash!=null&&"BANK_TRANSFER".equals(cash.method())&&cash.reference()!=null&&!cash.reference().isBlank()?owner+"|"+type+"|"+cash.reference().trim():null;
+        if(referenceKey!=null&&"COLLECT".equals(type)&&jdbc.sql("SELECT COUNT(*) FROM payments py JOIN properties p ON p.id=py.property_id WHERE p.owner_id=:owner AND py.payment_method='BANK_TRANSFER' AND TRIM(py.reference_code)=:reference FOR UPDATE")
                 .param("owner",owner).param("reference",cash.reference().trim()).query(Long.class).single()>0)throw fail("DEPOSIT_REFERENCE_DUPLICATE","Mã ngân hàng đã ghi nhận trong thanh toán hóa đơn.");
-        if(referenceKey!=null&&jdbc.sql("SELECT COUNT(*) FROM deposit_transactions WHERE reference_dedup_key=:key").param("key",referenceKey).query(Long.class).single()>0)throw fail("DEPOSIT_REFERENCE_DUPLICATE","Mã ngân hàng đã được ghi nhận.");
+        if(referenceKey!=null&&jdbc.sql("SELECT COUNT(*) FROM deposit_transactions WHERE reference_dedup_key=:key FOR UPDATE").param("key",referenceKey).query(Long.class).single()>0)throw fail("DEPOSIT_REFERENCE_DUPLICATE","Mã ngân hàng đã được ghi nhận.");
         GeneratedKeyHolder kh=new GeneratedKeyHolder();
         jdbc.sql("""
             INSERT INTO deposit_transactions(deposit_id,transaction_code,transaction_type,amount,reason,reference_code,transacted_by,transacted_at,status,payment_method,evidence,idempotency_key,request_fingerprint,reference_dedup_key,related_deposit_id,checkout_id,refund_request_id)
             VALUES(:deposit,:code,:type,:amount,:reason,:reference,:actor,:at,'CONFIRMED',:method,:evidence,:key,:fingerprint,:dedup,:related,:checkout,:refund)
-            """).param("deposit",d.get("id")).param("code","CD-"+UUID.randomUUID()).param("type",type).param("amount",amount).param("reason",cash==null?type+"; hồ sơ "+(checkout==null?refund:checkout):cash.reason()).param("reference",cash==null?null:cash.reference()).param("actor",actor).param("at",cash==null?com.thangit.boardinghouse.service.BusinessTime.now():cash.occurredAt()).param("method",cash==null?null:cash.method()).param("evidence",cash==null?null:cash.evidence()).param("key",key).param("fingerprint",fingerprint).param("dedup",referenceKey).param("related",related).param("checkout",checkout).param("refund",refund).update(kh,"id");
+            """).param("deposit",d.get("id")).param("code",cash!=null?new com.thangit.boardinghouse.repository.DepositEvidenceRepository(jdbc).reserve(BusinessTime.today(),"COLLECT".equals(type)?"PTC":"PCC"):"CD-"+UUID.randomUUID()).param("type",type).param("amount",amount).param("reason",cash==null?type+"; hồ sơ "+(checkout==null?refund:checkout):Objects.toString(cash.reason(),"")).param("reference",cash==null?null:cash.reference()).param("actor",actor).param("at",cash==null?com.thangit.boardinghouse.service.BusinessTime.now():cash.occurredAt()).param("method",cash==null?null:cash.method()).param("evidence",cash==null?null:cash.evidence()).param("key",key).param("fingerprint",fingerprint).param("dedup",referenceKey).param("related",related).param("checkout",checkout).param("refund",refund).update(kh,"id");
         jdbc.sql("UPDATE tenant_deposits SET status=CASE WHEN balance_amount+:signed=0 THEN 'SETTLED' WHEN balance_amount+:signed>=required_amount THEN 'HELD' ELSE 'PARTIAL' END,balance_amount=balance_amount+:signed,version=version+1 WHERE id=:id").param("signed",signed).param("id",d.get("id")).update();
-        long tx=kh.getKey().longValue();accounting.audit(num(d,"property_id"),actor,"DEPOSIT_TRANSACTION",tx,type,"Số tiền "+amount+"; sổ "+d.get("id"));
+        long tx=kh.getKey().longValue();
+        if(cash!=null)jdbc.sql("UPDATE deposit_transactions SET confirmation_mode='MANUAL',confirmed_by=:actor,confirmed_at=UTC_TIMESTAMP(6) WHERE id=:id").param("actor",actor).param("id",tx).update();
+        accounting.audit(num(d,"property_id"),actor,"DEPOSIT_TRANSACTION",tx,type,"Số tiền "+amount+"; sổ "+d.get("id"));
         if(delivery!=null&&type.equals("COLLECT")&&d.get("contract_id")!=null)delivery.enqueue(num(d,"contract_id"),"DEPOSIT-"+tx,"initial");return tx;
+    }
+    private void transferDocument(long outgoing,long incoming,long actor){
+        String code=new com.thangit.boardinghouse.repository.DepositEvidenceRepository(jdbc).reserve(BusinessTime.today(),"DCC");
+        jdbc.sql("INSERT INTO deposit_transfer_documents(code,out_transaction_id,in_transaction_id,created_by) VALUES(:code,:out,:in,:actor)").param("code",code).param("out",outgoing).param("in",incoming).param("actor",actor).update();
+        jdbc.sql("UPDATE deposit_transactions SET transaction_code=:code WHERE id=:id").param("code",code+"-OUT").param("id",outgoing).update();
+        jdbc.sql("UPDATE deposit_transactions SET transaction_code=:code WHERE id=:id").param("code",code+"-IN").param("id",incoming).update();
     }
     private static Map<String,Object> row(java.sql.ResultSet rs,int n)throws java.sql.SQLException {Map<String,Object> row=new LinkedHashMap<>();var meta=rs.getMetaData();for(int i=1;i<=meta.getColumnCount();i++)row.put(meta.getColumnLabel(i),rs.getObject(i));return row;}
     private static LocalDate date(Object o) {return o==null?com.thangit.boardinghouse.service.BusinessTime.today():o instanceof LocalDate d?d:((java.sql.Date)o).toLocalDate();}

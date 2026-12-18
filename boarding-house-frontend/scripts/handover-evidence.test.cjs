@@ -262,7 +262,7 @@ test("service sends private multipart with retry key and loads blobs with cancel
     },
     async get(...args) {
       calls.push(args);
-      return { data: new Blob(["image"]) };
+      return { data: new Blob(["image"]), headers: { "x-file-size": "5" } };
     },
     async delete(...args) {
       calls.push(args);

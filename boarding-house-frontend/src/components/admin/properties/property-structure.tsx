@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import { IntegerInput } from "@/components/ui/number-input";
 import { AccountModal } from "@/components/admin/accounts/account-ui";
 import {
   useAdminProperty,
@@ -234,8 +235,7 @@ export function PropertyStructureCreateDialog({
           {kind === "floor" && (
             <label className="block text-sm font-semibold">
               Số tầng (tùy chọn)
-              <input
-                type="number"
+              <IntegerInput
                 step={1}
                 min={0}
                 max={2147483647}

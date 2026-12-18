@@ -33,7 +33,7 @@ class HandoverEvidenceMysqlTest {
         Flyway.configure().dataSource(f.dataSource).load().migrate();
         assertThat(f.db.sql("SELECT id,checkin_id,version,content,content_hash,created_by,created_at FROM handover_versions WHERE id=:id").param("id",hv).query().singleRow()).isEqualTo(before);
         assertThat(f.db.sql("SELECT COUNT(*) FROM handover_versions WHERE id=:id AND report_code IS NULL AND paper_reference IS NULL").param("id",hv).query(Long.class).single()).isOne();
-        repo=new HandoverEvidenceRepository(f.db);evidence=new HandoverEvidenceService(repo,new RoomLifecycleGuard(f.db),new PropertyImageStorage("D:/DATN/local-operations/handover-validator-unused"));
+        repo=new HandoverEvidenceRepository(f.db);evidence=new HandoverEvidenceService(repo,new RoomLifecycleGuard(f.db),new PropertyImageStorage(System.getProperty("qa.artifact.root","../target")+"/unused-validator"));
     }
     MockMultipartFile picture(String format) throws Exception {var out=new ByteArrayOutputStream();ImageIO.write(new BufferedImage(4,3,BufferedImage.TYPE_INT_RGB),format,out);return new MockMultipartFile("file","room."+(format.equals("jpeg")?"jpg":format),"image/"+format,out.toByteArray());}
     HandoverEvidenceService.Evidence upload(long c) throws Exception {var file=picture("png");return f.inTx(()->evidence.upload(f.owner,c,f.key(),file));}

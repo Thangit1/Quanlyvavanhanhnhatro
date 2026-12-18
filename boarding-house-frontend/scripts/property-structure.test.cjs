@@ -67,6 +67,7 @@ function stateHooks() {
   };
 }
 const component = () => null;
+const integerInput = () => null;
 const buildings = [
   {
     id: 11,
@@ -100,6 +101,8 @@ function dialog({
     "components/admin/properties/property-structure.tsx",
     (id) => {
       if (id === "react") return hooks.react;
+      if (id === "@/components/ui/number-input")
+        return { IntegerInput: integerInput };
       if (id === "@/lib/floor-number")
         return load("lib/floor-number.ts", require);
       if (id === "@/hooks/use-admin-properties")
@@ -144,7 +147,9 @@ function dialog({
       return closed;
     },
     fill(code, name, number) {
-      const inputs = nodes(render()).filter((n) => n.type === "input");
+      const inputs = nodes(render()).filter(
+        (n) => n.type === "input" || n.type === integerInput,
+      );
       [code, name, number].forEach((value, i) => {
         if (value !== undefined)
           inputs[i].props.onChange({ target: { value } });
@@ -468,9 +473,7 @@ test("invalid floor drafts show the exact inline error and cannot save", async (
     const h = dialog({ kind: "floor" });
     h.fill("ROOT", "Root", value);
     const rendered = nodes(h.render());
-    const field = rendered.find(
-      (n) => n.type === "input" && n.props.type === "number",
-    );
+    const field = rendered.find((n) => n.type === integerInput);
     assert.equal(field.props.min, 0);
     assert.equal(field.props.step, 1);
     assert.equal(field.props["aria-invalid"], true);
@@ -496,10 +499,7 @@ test("typing and pasting invalid tokens are blocked; valid correction clears err
   for (const value of ["-", ".", "e", "+", "a"]) {
     const h = dialog({ kind: "floor" });
     h.fill("ROOT", "Root", "0");
-    const input = () =>
-      nodes(h.render()).find(
-        (n) => n.type === "input" && n.props.type === "number",
-      );
+    const input = () => nodes(h.render()).find((n) => n.type === integerInput);
     let prevented = false;
     input().props.onKeyDown({
       key: value,

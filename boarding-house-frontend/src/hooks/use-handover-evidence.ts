@@ -1,11 +1,19 @@
 "use client";
 import { useMutation } from "@tanstack/react-query";
 import { handoverEvidenceService } from "@/services/handover-evidence.service";
+import { depositEvidenceService } from "@/services/deposit-evidence.service";
 import { useScopedQuery } from "./use-scoped-query";
-export function useHandoverEvidenceBlob(id: number) {
+export function useHandoverEvidenceBlob(
+  id: number,
+  kind: "handover" | "deposit" = "handover",
+) {
   return useScopedQuery({
-    queryKey: ["handover-evidence-blob", id],
-    queryFn: ({ signal }) => handoverEvidenceService.file(id, signal),
+    queryKey: [kind + "-evidence-blob", id],
+    queryFn: ({ signal }) =>
+      (kind === "deposit"
+        ? depositEvidenceService
+        : handoverEvidenceService
+      ).file(id, signal),
     enabled: id > 0,
     staleTime: 60000,
     gcTime: 0,
@@ -20,7 +28,11 @@ export function useHandoverReportSearch(keyword: string, page: number) {
     enabled: !!keyword.trim(),
   });
 }
-export function useHandoverEvidenceActions() {
+export function useHandoverEvidenceActions(
+  kind: "handover" | "deposit" = "handover",
+) {
+  const service =
+    kind === "deposit" ? depositEvidenceService : handoverEvidenceService;
   return {
     upload: useMutation({
       mutationFn: (p: {
@@ -28,12 +40,11 @@ export function useHandoverEvidenceActions() {
         file: File;
         key: string;
         progress: (value: number) => void;
-      }) =>
-        handoverEvidenceService.upload(p.contract, p.file, p.key, p.progress),
+      }) => service.upload(p.contract, p.file, p.key, p.progress),
     }),
-    remove: useMutation({ mutationFn: handoverEvidenceService.remove }),
+    remove: useMutation({ mutationFn: service.remove }),
     file: useMutation({
-      mutationFn: (id: number) => handoverEvidenceService.file(id),
+      mutationFn: (id: number) => service.file(id),
     }),
   };
 }

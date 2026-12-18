@@ -126,7 +126,14 @@ export const handoverEvidenceService = {
         { responseType: "blob", signal, params: { offset, length: 1048576 } },
       );
       const chunk = response.data;
-      size = Number(response.headers?.["x-file-size"] ?? chunk.size);
+      const nextSize = Number(response.headers?.["x-file-size"]);
+      if (
+        !Number.isSafeInteger(nextSize) ||
+        nextSize <= 0 ||
+        (offset > 0 && nextSize !== size)
+      )
+        throw new Error("Thiếu hoặc sai kích thước ảnh.");
+      size = nextSize;
       type = chunk.type;
       if (size > 5242880 || chunk.size === 0 || size < offset + chunk.size)
         throw new Error("Dữ liệu ảnh không hợp lệ.");

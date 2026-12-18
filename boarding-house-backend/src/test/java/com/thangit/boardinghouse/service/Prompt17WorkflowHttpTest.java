@@ -173,7 +173,7 @@ class Prompt17WorkflowHttpTest {
     @Test @Order(13) @SuppressWarnings("unchecked") void lockedTenantCannotConfirmAndUnsignedDirectContractCannotCollectDeposit()throws Exception{
         String address="locked-"+key()+"@test.invalid";long c=create(place(),address),uid=tenantUser(c);setup.completeSetup(new InitialPasswordService.Setup(setup.issueSetupToken(uid),PASSWORD,PASSWORD));var v=(Map<String,Object>)onboarding.detail(f.owner,c).get("contractVersion");
         long d=f.db.sql("SELECT id FROM tenant_deposits WHERE contract_id=:id").param("id",c).query(Long.class).single();
-        assertThatThrownBy(()->ledger.collect(f.owner,d,key(),new DepositLedgerService.Cash(new BigDecimal("1000"),"CASH",BusinessTime.now().minusSeconds(3),null,"Synthetic","Receipt",false))).hasMessageContaining("Hai bên");
+        assertThatThrownBy(()->ledger.collect(f.owner,d,key(),f.cash(f.owner,d,"1000"))).hasMessageContaining("Hai bên");
         f.db.sql("UPDATE users SET status='LOCKED' WHERE id=:id").param("id",uid).update();
         assertThatThrownBy(()->onboarding.confirmContract(new AuthenticatedUser(uid,address,RoleCode.TENANT),c,new ContractOnboardingService.Confirmation(((Number)v.get("version")).longValue(),v.get("content_hash").toString()))).isInstanceOf(com.thangit.boardinghouse.common.exception.AuthException.class);
         assertThat(f.db.sql("SELECT balance_amount FROM tenant_deposits WHERE id=:id").param("id",d).query(BigDecimal.class).single()).isZero();

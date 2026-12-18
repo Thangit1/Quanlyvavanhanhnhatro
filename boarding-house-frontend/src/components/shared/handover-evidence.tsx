@@ -89,20 +89,50 @@ export function HandoverReportSearch({
 }
 export function HandoverEvidenceGallery({
   files,
+  kind = "handover",
 }: {
+  kind?: "handover" | "deposit";
   files: HandoverEvidenceFile[];
 }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       {files.map((f) => (
-        <PrivatePicture key={f.id} file={f} />
+        <PrivatePicture key={f.id} file={f} kind={kind} />
       ))}
     </div>
   );
 }
-function PrivatePicture({ file }: { file: HandoverEvidenceFile }) {
+/** Avoid fetching large private blobs until the user opens a history entry. */
+export function EvidenceGalleryDisclosure({
+  files,
+  kind = "handover",
+}: {
+  files: HandoverEvidenceFile[];
+  kind?: "handover" | "deposit";
+}) {
+  const [open, setOpen] = useState(false);
+  if (!files.length) return null;
+  return (
+    <details
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+      className="rounded-xl border p-2"
+    >
+      <summary className="cursor-pointer">
+        Xem ảnh minh chứng ({files.length})
+      </summary>
+      {open && <HandoverEvidenceGallery files={files} kind={kind} />}
+    </details>
+  );
+}
+function PrivatePicture({
+  file,
+  kind = "handover",
+}: {
+  file: HandoverEvidenceFile;
+  kind?: "handover" | "deposit";
+}) {
   const [src, setSrc] = useState("");
-  const blob = useHandoverEvidenceBlob(file.id);
+  const blob = useHandoverEvidenceBlob(file.id, kind);
   const error = blob.error
     ? apiErrorMessage(blob.error, "Không tải được ảnh minh chứng.")
     : "";
@@ -167,14 +197,16 @@ export function HandoverEvidenceInput({
   onChange,
   disabled,
   onBusyChange,
+  kind = "handover",
 }: {
+  kind?: "handover" | "deposit";
   contract: number;
   files: Picture[];
   onChange: (files: Picture[]) => void;
   disabled: boolean;
   onBusyChange: (busy: boolean) => void;
 }) {
-  const actions = useHandoverEvidenceActions();
+  const actions = useHandoverEvidenceActions(kind);
   const [error, setError] = useState("");
   const [progress, setProgress] = useState(0);
   const [preview, setPreview] = useState("");
@@ -205,7 +237,7 @@ export function HandoverEvidenceInput({
         (replace === undefined ? 0 : 1) >
       20
     ) {
-      setError("Tối đa 20 ảnh mỗi biên bản.");
+      setError("Tối đa 20 ảnh mỗi lần.");
       return;
     }
     lock.current = true;
@@ -309,10 +341,12 @@ export function HandoverEvidenceInput({
   }
   return (
     <section className="space-y-3 rounded-xl border p-3">
-      <h4 className="font-semibold">Ảnh minh chứng bàn giao</h4>
+      <h4 className="font-semibold">
+        Ảnh minh chứng {kind === "deposit" ? "tiền cọc" : "bàn giao"}
+      </h4>
       <p className="text-xs text-muted-foreground">
-        JPG, JPEG, PNG, WEBP · tối đa 5 MB/ảnh, 20 ảnh/biên bản. Ảnh đã chốt
-        được giữ trong lịch sử.
+        JPG, JPEG, PNG, WEBP · tối đa 5 MB/ảnh, 20 ảnh/lần. Ảnh đã chốt được giữ
+        trong lịch sử.
       </p>
       <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm">
         <ImagePlus size={16} />
@@ -369,7 +403,7 @@ export function HandoverEvidenceInput({
                 <ZoomIn size={16} />
               </button>
             ) : (
-              <PrivatePicture file={f} />
+              <PrivatePicture file={f} kind={kind} />
             )}
             <p className="break-words text-xs">{f.evidence_code}</p>
             <div className="flex flex-wrap items-center gap-3 text-sm">
