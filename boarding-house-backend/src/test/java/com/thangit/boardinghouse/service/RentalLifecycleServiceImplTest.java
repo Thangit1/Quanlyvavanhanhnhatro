@@ -23,7 +23,7 @@ class RentalLifecycleServiceImplTest {
     @org.junit.jupiter.api.BeforeEach void configureCheckout(){((RentalLifecycleServiceImpl)service).setCheckoutWorkflow(checkoutWorkflow);}
     private final RentalLifecycleRepository repository=mock(RentalLifecycleRepository.class);
     private final DepositLedgerService deposits=mock(DepositLedgerService.class);
-    private final RentalLifecycleService service=new RentalLifecycleServiceImpl(repository,deposits,mock(RoomLifecycleGuard.class),mock(ContractOnboardingService.class));
+    private final RentalLifecycleService service=new RentalLifecycleServiceImpl(repository,deposits,mock(RoomLifecycleGuard.class),mock(ContractOnboardingService.class),mock(ContractCodeService.class));
 
     @Test void tenantCannotAccessInternalLifecycle(){
         assertThatThrownBy(()->service.board(new AuthenticatedUser(7L,"tenant@example.com",RoleCode.TENANT),null))

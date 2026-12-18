@@ -8,6 +8,7 @@ import com.thangit.boardinghouse.security.AuthenticatedUser;
 
 public interface TenantContractService {
     ContractPage getContracts(AuthenticatedUser principal, String status, int page, int size, String sort);
+    ContractPage getContracts(AuthenticatedUser principal, String status, int page, int size, String sort, String keyword);
     ContractDetail getContract(AuthenticatedUser principal, Long contractId);
     RequestCreated requestExtension(AuthenticatedUser principal, Long contractId, ExtensionRequest request);
     RequestCreated requestTermination(AuthenticatedUser principal, Long contractId, TerminationRequest request);

@@ -20,6 +20,11 @@ public class TenantContractRepository {
     }
 
     public List<ContractSummary> findContracts(Long tenantId, String status, int page, int size, String sort) {
+        return findContracts(tenantId,status,page,size,sort,null);
+    }
+    private static final String SEARCH = " AND (:keyword IS NULL OR LOWER(c.code) LIKE :keyword OR LOWER(r.code) LIKE :keyword OR LOWER(p.name) LIKE :keyword OR LOWER(COALESCE(tp.full_name,u.full_name,'')) LIKE :keyword)";
+    private String keyword(String value){return value==null||value.isBlank()?null:"%"+value.trim().toLowerCase(java.util.Locale.ROOT)+"%";}
+    public List<ContractSummary> findContracts(Long tenantId, String status, int page, int size, String sort,String keyword) {
         String statusFilter = statusFilter(status);
         String order = switch (sort) {
             case "startDate,asc" -> "c.start_date ASC";
@@ -37,11 +42,12 @@ public class TenantContractRepository {
                        EXISTS(SELECT 1 FROM contract_termination_requests tr
                               WHERE tr.contract_id=c.id AND tr.status='PENDING') pending_termination
                 FROM contracts c JOIN rooms r ON r.id=c.room_id JOIN properties p ON p.id=r.property_id
+                LEFT JOIN tenant_profiles tp ON tp.id=c.tenant_profile_id LEFT JOIN users u ON u.id=c.tenant_id
                 WHERE c.tenant_id=:tenantId AND c.status<>'DRAFT' %s
                 ORDER BY %s LIMIT :size OFFSET :offset
-                """.formatted(statusFilter, order);
+                """.formatted(statusFilter+SEARCH, order);
         JdbcClient.StatementSpec statement = jdbc.sql(sql).param("tenantId", tenantId)
-                .param("size", size).param("offset", page * size);
+                .param("size", size).param("offset", page * size).param("keyword",keyword(keyword));
         if (status != null && !Set.of("ACTIVE", "EXPIRING", "EXPIRED").contains(status)) {
             statement = statement.param("status", status);
         }
@@ -64,9 +70,12 @@ public class TenantContractRepository {
     }
 
     public long countContracts(Long tenantId, String status) {
-        String sql = "SELECT COUNT(*) FROM contracts c WHERE c.tenant_id=:tenantId AND c.status<>'DRAFT'"
-                + statusFilter(status);
-        JdbcClient.StatementSpec statement = jdbc.sql(sql).param("tenantId", tenantId);
+        return countContracts(tenantId,status,null);
+    }
+    public long countContracts(Long tenantId, String status,String keyword) {
+        String sql = "SELECT COUNT(*) FROM contracts c JOIN rooms r ON r.id=c.room_id JOIN properties p ON p.id=r.property_id LEFT JOIN tenant_profiles tp ON tp.id=c.tenant_profile_id LEFT JOIN users u ON u.id=c.tenant_id WHERE c.tenant_id=:tenantId AND c.status<>'DRAFT'"
+                + statusFilter(status)+SEARCH;
+        JdbcClient.StatementSpec statement = jdbc.sql(sql).param("tenantId", tenantId).param("keyword",keyword(keyword));
         if (status != null && !Set.of("ACTIVE", "EXPIRING", "EXPIRED").contains(status)) {
             statement = statement.param("status", status);
         }

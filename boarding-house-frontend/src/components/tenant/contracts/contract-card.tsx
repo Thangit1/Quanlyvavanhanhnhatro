@@ -28,9 +28,12 @@ export function ContractCard({
   return (
     <article className="surface-card p-5 transition hover:border-accent-border hover:shadow-md sm:p-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-        <div>
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-bold text-foreground">
+            <h2
+              className="min-w-0 max-w-full break-words text-lg font-bold text-foreground"
+              title={contract.contractCode}
+            >
               {contract.contractCode}
             </h2>
             <ContractStatusBadge status={contract.status} />

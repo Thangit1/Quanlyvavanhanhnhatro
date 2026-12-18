@@ -24,7 +24,7 @@ class DirectContractMysqlTest {
     @BeforeAll void setup()throws Exception {
         f.setup("direct_contract_test_",null);
         f.db.sql("INSERT INTO user_roles(user_id,role_id) SELECT 2,id FROM roles WHERE code='MANAGER'").update();
-        service=new DirectContractService(f.db,new RoomLifecycleGuard(f.db),f.onboarding,new AdminTenantRepository(f.db,new RoomLifecycleGuard(f.db)));
+        service=new DirectContractService(f.db,new RoomLifecycleGuard(f.db),f.onboarding,new AdminTenantRepository(f.db,new RoomLifecycleGuard(f.db)),f.codes);
     }
     Case fixture() {
         String key=f.key().substring(0,16);
@@ -41,6 +41,15 @@ class DirectContractMysqlTest {
     Request request(Case a,boolean submit){return new Request(a.room,a.profile,null,terms(),LocalDate.now(),"Direct agreement",submit);}
     long create(Case a,boolean submit){return f.inTx(()->service.create(f.owner,f.key(),request(a,submit))).id();}
     long count(String table,long contract){return f.db.sql("SELECT COUNT(*) FROM "+table+" WHERE contract_id=:id").param("id",contract).query(Long.class).single();}
+    @Test void readableCodesIncrementOnSameRoomAndSeparateIdenticalRoomCodesAcrossProperties(){
+        var a=fixture();var b=fixture();long first=create(a,false),second=create(a,false),other=create(b,false);
+        String code=f.db.sql("SELECT code FROM contracts WHERE id=:id").param("id",first).query(String.class).single();
+        assertThat(code).startsWith("HD-"+BusinessTime.today(BusinessTime.ZONE).getYear()+"-").endsWith("-D-001");
+        assertThat(f.db.sql("SELECT code FROM contracts WHERE id=:id").param("id",second).query(String.class).single()).isEqualTo(code.substring(0,code.length()-3)+"002");
+        assertThat(f.db.sql("SELECT code FROM contracts WHERE id=:id").param("id",other).query(String.class).single()).endsWith("-D-001").isNotEqualTo(code);
+        f.db.sql("UPDATE rooms SET code='RENAMED' WHERE id=:id").param("id",a.room).update();
+        assertThat(f.db.sql("SELECT code FROM contracts WHERE id=:id").param("id",first).query(String.class).single()).isEqualTo(code);
+    }
     @Test void ownerDraftIsSharedWithoutOccupancyOrMoney() {
         var a=fixture();long c=create(a,false);
         assertThat(new AdminContractRepository(f.db).detail(2,RoleCode.MANAGER,c)).isPresent();

@@ -3,6 +3,8 @@ export type HandoverDocument = {
   id: number;
   version: number;
   code: string;
+  evidenceFiles?: import("@/services/handover-evidence.service").HandoverEvidenceFile[];
+  actorName?: string;
   contentHash: string;
   createdAt: string;
   current: boolean;
@@ -56,6 +58,7 @@ export type ConfirmationProgress = {
   completedCount: number;
 };
 export type OnboardingDetail = {
+  contractId: number;
   handoverDocument?: HandoverDocument | null;
   handoverPolicy?: { maxKeysCards: number };
   handoverContextHash?: string;

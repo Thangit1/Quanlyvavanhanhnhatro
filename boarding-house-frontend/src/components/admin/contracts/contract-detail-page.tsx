@@ -128,7 +128,7 @@ function ContractContent({
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-100">
               Hợp đồng thuê phòng
             </p>
-            <h1 className="mt-2 text-2xl font-extrabold sm:text-3xl">
+            <h1 className="mt-2 break-words text-2xl font-extrabold sm:text-3xl">
               {contract.contractCode}
             </h1>
             <p className="mt-2 text-sm text-blue-100">

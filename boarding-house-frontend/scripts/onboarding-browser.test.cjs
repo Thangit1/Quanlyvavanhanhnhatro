@@ -43,6 +43,7 @@ for (const [name, file] of [
   ["identity", "components/shared/onboarding-identity-profile.tsx"],
   ["handover", "components/shared/onboarding-handover-editor.tsx"],
   ["procedures", "components/shared/onboarding-procedures.tsx"],
+  ["@/lib/format", "lib/format.ts"],
 ]) {
   modules[name] = ts.transpileModule(
     fs.readFileSync(path.join(root, "src", file), "utf8"),
@@ -57,8 +58,8 @@ for (const [name, file] of [
 }
 modules["next/link"] =
   "const React=require('react');module.exports=function Link(p){return React.createElement('a',p,p.children)}";
-modules["@/lib/format"] =
-  "exports.formatDate=String;exports.formatCurrency=n=>String(n)+' VND';";
+modules["@/lib/api-error"] =
+  "exports.apiErrorMessage=(error,fallback)=>fallback;";
 modules.entry = fs.readFileSync(
   path.join(__dirname, "onboarding-browser-fixture.cjs"),
   "utf8",

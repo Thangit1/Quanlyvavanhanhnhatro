@@ -38,7 +38,7 @@ final class HandoverDocuments {
     }
     @SuppressWarnings("unchecked") String extra(Map<String,Object> snapshot,String name){return Objects.toString(((Map<String,Object>)snapshot.get("general")).get(name),null);}
     List<Map<String,String>> changes(Map<String,Object> saved,Map<String,Object> current){
-        var labels=new LinkedHashMap<String,String>();labels.put("meters","Công tơ hoặc lịch sử thay/reset công tơ");labels.put("readings","Chỉ số bàn giao");labels.put("assets","Nội dung kiểm kê tài sản");labels.put("catalog","Danh mục tài sản của phòng");labels.put("keysCardsCount","Số chìa khóa/thẻ");labels.put("general","Thông tin các bên, ngày hoặc thông tin bàn giao");labels.put("utilities","Chính sách tính điện nước");
+        var labels=new LinkedHashMap<String,String>();labels.put("meters","Công tơ hoặc lịch sử thay/reset công tơ");labels.put("readings","Chỉ số bàn giao");labels.put("assets","Nội dung kiểm kê tài sản");labels.put("catalog","Danh mục tài sản của phòng");labels.put("keysCardsCount","Số chìa khóa/thẻ");labels.put("general","Thông tin các bên, ngày hoặc thông tin bàn giao");labels.put("utilities","Chính sách tính điện nước");labels.put("evidence","Danh sách hoặc nội dung ảnh minh chứng");
         var result=new ArrayList<Map<String,String>>();labels.forEach((key,label)->{if(saved.containsKey(key)&&!encode(saved.get(key)).equals(encode(current.get(key))))result.add(Map.of("key",key,"label",label));});return result;
     }
     private Map<String,Object> legacy(String text){

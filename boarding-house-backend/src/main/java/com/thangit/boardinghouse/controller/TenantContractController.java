@@ -31,9 +31,10 @@ public class TenantContractController {
             @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
-            @RequestParam(defaultValue = "endDate,desc") String sort) {
+            @RequestParam(defaultValue = "endDate,desc") String sort,
+            @RequestParam(required = false) String keyword) {
         return ApiResponse.success("Lấy danh sách hợp đồng thành công.",
-                service.getContracts(principal, status, page, size, sort));
+                service.getContracts(principal, status, page, size, sort,keyword));
     }
 
     @GetMapping("/{contractId}")

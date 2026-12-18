@@ -39,10 +39,11 @@ public class ContractOnboardingService {
     public record InitialInvoice(@Positive long invoiceId) {}
     public record Handover(@NotNull Long version,@NotNull LocalDate scheduledDate,
             @DecimalMin("0") BigDecimal electricityReading,@DecimalMin("0") BigDecimal waterReading,
-            @Min(0) int keysCardsCount,@NotBlank @Size(max=500) String reference,@Valid List<AssetSnapshot> assets,
+            @Min(0) int keysCardsCount,@Size(max=500) String reference,@Valid List<AssetSnapshot> assets,
             @Size(max=1000) String roomCondition,@Size(max=2000) String handoverNote,
             @AssertTrue(message="Cần chủ động đồng ý xác nhận biên bản bên cho thuê") boolean confirmLandlord,
-            @Size(min=64,max=64) String expectedContextHash) {
+            @Size(min=64,max=64) String expectedContextHash,@Size(max=20) List<@Positive Long> evidenceIds) {
+        public Handover(Long version,LocalDate date,BigDecimal electricity,BigDecimal water,int keys,String reference,List<AssetSnapshot> assets,String condition,String note,boolean consent,String context){this(version,date,electricity,water,keys,reference,assets,condition,note,consent,context,null);}
         public Handover(Long version,LocalDate date,BigDecimal electricity,BigDecimal water,int keys,String reference){this(version,date,electricity,water,keys,reference,null);}
         public Handover(Long version,LocalDate date,BigDecimal electricity,BigDecimal water,int keys,String reference,List<AssetSnapshot> assets){this(version,date,electricity,water,keys,reference,assets,null,null,true,null);}
     }
@@ -104,6 +105,8 @@ public class ContractOnboardingService {
         visible.put("complete",identityFields(data).stream().allMatch(f->Boolean.TRUE.equals(f.get("present")))&&data.get("date_of_birth")!=null&&!RoomLifecycleGuard.date(data.get("date_of_birth")).isAfter(com.thangit.boardinghouse.service.BusinessTime.today()));
         visible.put("dataHash",identityHash(data));visible.put("canEdit", c.get("tenant_profile_id")!=null&&"PENDING_CONFIRMATION".equals(c.get("status"))&&capability(actor,c,"CONTRACT_APPROVE"));
         for(String key:IDENTITY_FIELDS.keySet())if(!"identity_number".equals(key))visible.put(key,data.get(key));
+        // A birthday is a calendar DATE, not an instant in the server timezone.
+        visible.put("date_of_birth",data.get("date_of_birth")==null?null:RoomLifecycleGuard.date(data.get("date_of_birth")).toString());
         String number=Objects.toString(data.get("identity_number"),"");visible.put("identity_number",number.isBlank()?null:"•".repeat(Math.max(0,number.length()-4))+number.substring(Math.max(0,number.length()-4)));
         visible.put("verification",c.get("tenant_profile_id")==null?null:jdbc.sql("SELECT v.verified_at,v.evidence_reference,u.full_name actor_name FROM tenant_identity_verifications v JOIN users u ON u.id=v.verified_by WHERE v.tenant_profile_id=:id AND v.data_hash=:hash ORDER BY v.id DESC LIMIT 1").param("id",c.get("tenant_profile_id")).param("hash",identityHash(data)).query().listOfRows().stream().findFirst().orElse(null));
         out.put("identityProfile",visible);
@@ -124,8 +127,9 @@ public class ContractOnboardingService {
     public void verifyIdentityReviewed(AuthenticatedUser actor,long contract,IdentityReview r){
         var c=access(actor,contract,true);staff(actor,c);var data=profile(c);
         if(!r.documentsReviewed())throw fail("IDENTITY_REVIEW_REQUIRED","Cần đối chiếu chứng từ thực tế trước khi xác minh.");
+        if(r.reference()==null||r.reference().isBlank()||r.reference().length()>500)throw fail("IDENTITY_REFERENCE_REQUIRED","Nhập mã hồ sơ, mã chứng từ hoặc số biên bản thực tế đã kiểm tra (tối đa 500 ký tự).");
         if(!identityHash(data).equals(r.dataHash()))throw fail("PROFILE_VERSION_CONFLICT","Hồ sơ đã thay đổi; cần đối chiếu lại dữ liệu mới.");
-        verifyIdentity(actor,contract,new Evidence(r.reference()));
+        verifyIdentity(actor,contract,new Evidence(r.reference().strip()));
     }
 
     private boolean capability(AuthenticatedUser p,Map<String,Object> c,String capability){
@@ -325,9 +329,14 @@ public class ContractOnboardingService {
     }
     @Transactional
     public void saveHandover(AuthenticatedUser p,long contract,Handover r){var c=access(p,contract,true);staff(p,c);rooms.checkin(contract,r.scheduledDate());
-        validateKeys(r.keysCardsCount());if(!r.confirmLandlord())throw fail("HANDOVER_LANDLORD_CONSENT_REQUIRED","Cần chủ động đồng ý lưu và xác nhận biên bản bên cho thuê.");
+        validateKeys(r.keysCardsCount());
+        if(r.evidenceIds()!=null&&r.evidenceIds().stream().anyMatch(Objects::isNull))throw fail("HANDOVER_EVIDENCE_INVALID","Ảnh bàn giao không hợp lệ.");
+        if((r.reference()==null||r.reference().isBlank())&&(r.evidenceIds()==null||r.evidenceIds().isEmpty()))throw fail("HANDOVER_EVIDENCE_REQUIRED","Cần ảnh minh chứng hoặc mã tham chiếu biên bản giấy thực tế.");
+        if(r.reference()!=null&&(r.reference().length()>500||r.reference().trim().matches("(?i)^(BBBG|ANH-BG)-.*")))throw fail("HANDOVER_REFERENCE_INVALID","Nhập mã biên bản giấy thực tế, không nhập mã tự động của hệ thống.");
+        if(!r.confirmLandlord())throw fail("HANDOVER_LANDLORD_CONSENT_REQUIRED","Cần chủ động đồng ý lưu và xác nhận biên bản bên cho thuê.");
         var ci=checkin(contract);if(!"READY".equals(ci.get("status"))||num(ci,"version")!=r.version())throw fail("CHECKIN_VERSION_CONFLICT","Biên bản đã thay đổi hoặc đã bàn giao.");
         if(r.expectedContextHash()!=null&&!r.expectedContextHash().equals(handoverContextHash(c,ci)))throw fail("HANDOVER_CONTEXT_CONFLICT","Công tơ, tài sản hoặc thông tin bàn giao đã thay đổi. Tải lại, kiểm tra các thay đổi rồi xác nhận lại.");
+        var evidence=HandoverEvidenceService.prepare(jdbc,p,contract,num(c,"room_id"),r.evidenceIds());
         if(r.assets()!=null)validatePrepare(contract,r.assets());
         if(unchangedHandover(c,ci,r)){checkAssets(c,num(ci,"id"));validateMeter(c,"ELECTRICITY",r.electricityReading());validateMeter(c,"WATER",r.waterReading());return;}
         if(r.assets()!=null){validatePrepare(contract,r.assets());jdbc.sql("DELETE FROM rental_checkin_assets WHERE checkin_id=:id").param("id",ci.get("id")).update();
@@ -336,9 +345,14 @@ public class ContractOnboardingService {
         }
         checkAssets(c,num(ci,"id"));validateMeter(c,"ELECTRICITY",r.electricityReading());validateMeter(c,"WATER",r.waterReading());
         jdbc.sql("UPDATE rental_checkins SET scheduled_date=:date,electricity_reading=:electricity,water_reading=:water,keys_cards_count=:keys,handover_reference=:reference,version=version+1 WHERE id=:id")
-                .param("date",r.scheduledDate()).param("electricity",r.electricityReading()).param("water",r.waterReading()).param("keys",r.keysCardsCount()).param("reference",r.reference()).param("id",ci.get("id")).update();
-        ci=checkin(contract);var documents=new HandoverDocuments(jdbc);String content=documents.encode(documents.snapshot(c,ci,r.roomCondition(),r.handoverNote()));String hash=hash(content);GeneratedKeyHolder kh=new GeneratedKeyHolder();
-        jdbc.sql("INSERT INTO handover_versions(checkin_id,version,content,content_hash,created_by) VALUES(:id,:version,:content,:hash,:actor)").param("id",ci.get("id")).param("version",ci.get("version")).param("content",content).param("hash",hash).param("actor",p.id()).update(kh,"id");
+                .param("date",r.scheduledDate()).param("electricity",r.electricityReading()).param("water",r.waterReading()).param("keys",r.keysCardsCount()).param("reference",Objects.toString(r.reference(),"").trim()).param("id",ci.get("id")).update();
+        ci=checkin(contract);var documents=new HandoverDocuments(jdbc);
+        var evidenceRepository=new com.thangit.boardinghouse.repository.HandoverEvidenceRepository(jdbc);
+        String reportCode=evidenceRepository.reserve(BusinessTime.today(BusinessTime.ZONE),"REPORT");
+        var snapshot=documents.snapshot(c,ci,r.roomCondition(),r.handoverNote());enrichEvidence(snapshot,reportCode,HandoverEvidenceService.manifest(evidence));
+        String content=documents.encode(snapshot);String hash=hash(content);GeneratedKeyHolder kh=new GeneratedKeyHolder();
+        jdbc.sql("INSERT INTO handover_versions(checkin_id,version,content,content_hash,created_by,report_code,paper_reference) VALUES(:id,:version,:content,:hash,:actor,:code,:paper)").param("id",ci.get("id")).param("version",ci.get("version")).param("content",content).param("hash",hash).param("actor",p.id()).param("code",reportCode).param("paper",Objects.toString(r.reference(),"").trim()).update(kh,"id");
+        for(int i=0;i<evidence.size();i++)evidenceRepository.bind(kh.getKey().longValue(),num(evidence.get(i),"id"),i);
         confirm("handover_version_id",kh.getKey().longValue(),"LANDLORD",p.id(),hash);audit(contract,p.id(),"HANDOVER_PREPARED",r.reference());notifyHandover(c,"LANDLORD",num(ci,"version"));
     }
     @Transactional
@@ -362,10 +376,12 @@ public class ContractOnboardingService {
     }
     private boolean unchangedHandover(Map<String,Object> c,Map<String,Object> ci,Handover r){
         var prior=handoverVersion(num(ci,"id"));
+        List<Long> wanted=r.evidenceIds()==null?List.of():r.evidenceIds();
+        if(prior.isPresent()&&!new com.thangit.boardinghouse.repository.HandoverEvidenceRepository(jdbc).files(num(prior.get(),"id")).stream().map(x->num(x,"id")).toList().equals(wanted))return false;
         if(prior.isPresent()&&num(prior.get(),"version")!=num(ci,"version"))return false;
         if(prior.isPresent()&&!new HandoverDocuments(jdbc).structured(prior.get().get("content").toString()))return false;
         if(prior.isPresent()){var docs=new HandoverDocuments(jdbc);var saved=docs.decode(prior.get().get("content").toString());if(!Objects.equals(docs.extra(saved,"roomCondition"),r.roomCondition())||!Objects.equals(docs.extra(saved,"note"),r.handoverNote()))return false;}
-        if(prior.isEmpty()||!Objects.equals(prior.get().get("content_hash"),hash(handoverContent(c,ci)))||!Objects.equals(RoomLifecycleGuard.date(ci.get("scheduled_date")),r.scheduledDate())||!sameMoney(ci.get("electricity_reading"),r.electricityReading())||!sameMoney(ci.get("water_reading"),r.waterReading())||num(ci,"keys_cards_count")!=r.keysCardsCount()||!Objects.equals(ci.get("handover_reference"),r.reference()))return false;
+        if(prior.isEmpty()||!Objects.equals(prior.get().get("content_hash"),hash(handoverContent(c,ci)))||!Objects.equals(RoomLifecycleGuard.date(ci.get("scheduled_date")),r.scheduledDate())||!sameMoney(ci.get("electricity_reading"),r.electricityReading())||!sameMoney(ci.get("water_reading"),r.waterReading())||num(ci,"keys_cards_count")!=r.keysCardsCount()||!Objects.equals(ci.get("handover_reference"),Objects.toString(r.reference(),"").trim()))return false;
         var stored=rows("SELECT room_asset_id,asset_name,quantity,condition_status,note FROM rental_checkin_assets WHERE checkin_id=:id",num(ci,"id"));
         if(r.assets()==null)return true;
         List<Map<String,Object>> requested=new ArrayList<>();
@@ -430,8 +446,15 @@ public class ContractOnboardingService {
     private String legacyHandoverContent(Map<String,Object> c,Map<String,Object> ci){StringBuilder b=new StringBuilder("BIÊN BẢN BÀN GIAO — XÁC NHẬN NỘI BỘ\n");field(b,"contract_id",c.get("id"));field(b,"tenant_id",c.get("tenant_id"));for(String k:List.of("id","scheduled_date","electricity_reading","water_reading","keys_cards_count","handover_reference"))field(b,k,ci.get(k));appendRows(b,"Tài sản",rows("SELECT room_asset_id,asset_name,quantity,condition_status,note FROM rental_checkin_assets WHERE checkin_id=:id ORDER BY id",num(ci,"id")));appendRows(b,"Đồng hồ",rows("SELECT id,meter_type,meter_code FROM utility_meters WHERE room_id=:id ORDER BY meter_type",num(c,"room_id")));return b.toString();}
     private String handoverContent(Map<String,Object> c,Map<String,Object> ci){
         var prior=handoverVersion(num(ci,"id"));var docs=new HandoverDocuments(jdbc);
-        if(prior.isPresent()&&docs.structured(prior.get().get("content").toString())){var saved=docs.decode(prior.get().get("content").toString());return docs.encode(docs.snapshot(c,ci,docs.extra(saved,"roomCondition"),docs.extra(saved,"note")));}
+        if(prior.isPresent()&&docs.structured(prior.get().get("content").toString())){var saved=docs.decode(prior.get().get("content").toString());return docs.encode(versionSnapshot(c,ci,docs.extra(saved,"roomCondition"),docs.extra(saved,"note"),prior.get()));}
         return legacyHandoverContent(c,ci);
+    }
+    @SuppressWarnings("unchecked")
+    private void enrichEvidence(Map<String,Object> snapshot,String code,List<Map<String,Object>> files){snapshot.put("schemaVersion",3);((Map<String,Object>)snapshot.get("general")).put("reportCode",code);snapshot.put("evidence",files);}
+    private Map<String,Object> versionSnapshot(Map<String,Object> c,Map<String,Object> ci,String condition,String note,Map<String,Object> v){
+        var snapshot=new HandoverDocuments(jdbc).snapshot(c,ci,condition,note);
+        if(v.get("report_code")!=null)enrichEvidence(snapshot,v.get("report_code").toString(),HandoverEvidenceService.manifest(new com.thangit.boardinghouse.repository.HandoverEvidenceRepository(jdbc).files(num(v,"id"))));
+        return snapshot;
     }
     private String handoverContextHash(Map<String,Object> c,Map<String,Object> ci){var documents=new HandoverDocuments(jdbc);return hash(documents.encode(documents.snapshot(c,ci,null,null)));}
     private void notifyHandover(Map<String,Object> c,String side,long version){
@@ -465,17 +488,17 @@ public class ContractOnboardingService {
         var latest=handoverVersion(num(ci,"id"));boolean isLatest=latest.isPresent()&&num(latest.get(),"id")==num(v,"id");
         boolean current=isLatest&&handoverMatches(c,ci,v);var confirmations=confirmations("handover_version_id",num(v,"id"));
         var changes=new ArrayList<Map<String,String>>();if(isLatest&&!"COMPLETED".equals(ci.get("status"))){
-            var live=docs.structured(content)?docs.snapshot(c,ci,docs.extra(snapshot,"roomCondition"),docs.extra(snapshot,"note")):docs.decode(legacyHandoverContent(c,ci));changes.addAll(docs.changes(snapshot,live));changes.addAll(handoverIssues(c,ci));
+            var live=docs.structured(content)?versionSnapshot(c,ci,docs.extra(snapshot,"roomCondition"),docs.extra(snapshot,"note"),v):docs.decode(legacyHandoverContent(c,ci));changes.addAll(docs.changes(snapshot,live));changes.addAll(handoverIssues(c,ci));
             if(!docs.structured(content)&&legacyMeterEventsChanged(c,v))changes.add(Map.of("key","meters","label","Có sự kiện lắp/thay/reset công tơ sau khi chốt phiên bản cũ; cần kiểm tra và chốt bản mới."));
             if(num(v,"version")!=num(ci,"version"))changes.add(Map.of("key","general","label","Bản kiểm kê đã được cập nhật sau khi chốt; cần kiểm tra và lập phiên bản biên bản mới."));
         }
-        var result=new LinkedHashMap<String,Object>();result.put("id",v.get("id"));result.put("version",v.get("version"));result.put("contentHash",v.get("content_hash"));result.put("createdAt",v.get("created_at"));result.put("code","BBBG-"+c.get("id")+"-"+v.get("version"));result.put("snapshot",snapshot);result.put("confirmations",confirmations);result.put("current",current);result.put("latest",isLatest);result.put("changes",changes);
+        var result=new LinkedHashMap<String,Object>();result.put("id",v.get("id"));result.put("version",v.get("version"));result.put("contentHash",v.get("content_hash"));result.put("createdAt",v.get("created_at"));result.put("code",v.get("report_code")!=null?v.get("report_code"):"BBBG-"+c.get("id")+"-"+v.get("version"));result.put("evidenceFiles",new com.thangit.boardinghouse.repository.HandoverEvidenceRepository(jdbc).files(num(v,"id")));result.put("actorName",jdbc.sql("SELECT full_name FROM users WHERE id=:id").param("id",v.get("created_by")).query(String.class).single());result.put("snapshot",snapshot);result.put("confirmations",confirmations);result.put("current",current);result.put("latest",isLatest);result.put("changes",changes);
         result.put("status",!isLatest?"SUPERSEDED":!current?"CHANGED":confirmed("handover_version_id",num(v,"id"))?"BOTH_CONFIRMED":"WAITING_CONFIRMATION");
         result.put("integrityValid",Objects.equals(v.get("content_hash"),hash(content)));result.put("liveHash",handoverContextHash(c,ci));return result;
     }
     @Transactional(readOnly=true)
     public List<Map<String,Object>> handoverHistory(AuthenticatedUser actor,long contract){var c=access(actor,contract,false);
-        return rows("SELECT hv.id,hv.version,hv.created_at,u.full_name actor_name FROM handover_versions hv JOIN rental_checkins ci ON ci.id=hv.checkin_id JOIN users u ON u.id=hv.created_by WHERE ci.contract_id=:id ORDER BY hv.version DESC",contract);
+        return rows("SELECT hv.id,hv.version,hv.report_code,hv.paper_reference,hv.created_at,u.full_name actor_name FROM handover_versions hv JOIN rental_checkins ci ON ci.id=hv.checkin_id JOIN users u ON u.id=hv.created_by WHERE ci.contract_id=:id ORDER BY hv.version DESC",contract);
     }
     @Transactional(readOnly=true)
     public Map<String,Object> handoverDocument(AuthenticatedUser actor,long contract,long selectedVersion){var c=access(actor,contract,false);var ci=one("SELECT * FROM rental_checkins WHERE contract_id=:id",contract).orElseThrow(()->fail("HANDOVER_REQUIRED","Chưa có biên bản bàn giao."));

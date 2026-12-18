@@ -28,7 +28,8 @@ public class RentalLifecycleServiceImpl implements RentalLifecycleService {
     private final DepositLedgerService deposits;
     private final RoomLifecycleGuard rooms;
     private final com.thangit.boardinghouse.service.ContractOnboardingService onboarding;
-    public RentalLifecycleServiceImpl(RentalLifecycleRepository repository,DepositLedgerService deposits,RoomLifecycleGuard rooms,com.thangit.boardinghouse.service.ContractOnboardingService onboarding){this.repository=repository;this.deposits=deposits;this.rooms=rooms;this.onboarding=onboarding;}
+    private final com.thangit.boardinghouse.service.ContractCodeService codes;
+    public RentalLifecycleServiceImpl(RentalLifecycleRepository repository,DepositLedgerService deposits,RoomLifecycleGuard rooms,com.thangit.boardinghouse.service.ContractOnboardingService onboarding,com.thangit.boardinghouse.service.ContractCodeService codes){this.repository=repository;this.deposits=deposits;this.rooms=rooms;this.onboarding=onboarding;this.codes=codes;}
 
     @Override @Transactional(readOnly=true)
     public LifecycleBoard board(AuthenticatedUser p,Long propertyId){role(p);if(propertyId!=null)property(p,propertyId);return repository.board(p.id(),p.activeRole(),propertyId);}
@@ -62,7 +63,7 @@ public class RentalLifecycleServiceImpl implements RentalLifecycleService {
         if(b.get("contract_id")!=null)throw conflict("BOOKING_CONTRACT_EXISTS","Booking đã có hợp đồng.");if(b.get("tenant_user_id")==null)throw bad("TENANT_ACCOUNT_REQUIRED","Cần tạo tài khoản người thuê trước khi lập hợp đồng.");
         if(r.endDate().isBefore(r.startDate()))throw bad("CONTRACT_DATE_INVALID","Ngày kết thúc hợp đồng phải sau ngày bắt đầu.");
         rooms.newContract(number(b,"room_id"),r.startDate(),r.endDate(),bookingId);
-        String code="HD-"+today().getYear()+"-"+UUID.randomUUID().toString().substring(0,8).toUpperCase();Created result=repository.createContract(bookingId,code,b,r,p.id());
+        String code=codes.nextCode(number(b,"room_id"));Created result=repository.createContract(bookingId,code,b,r,p.id());
         deposits.transferBooking(bookingId,result.id(),r.reservationTransferAmount(),p.id());onboarding.initialize(result.id(),r,p.id());
         repository.activity(number(b,"property_id"),p.id(),"CONTRACT_CREATED","Đã tạo hợp đồng "+code+" từ booking "+b.get("code"),"/admin/contracts/"+result.id());return result;}
 

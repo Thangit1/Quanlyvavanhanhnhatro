@@ -14,6 +14,7 @@ export function useTenantContracts(enabled: boolean, params: ContractQuery) {
   return useQuery({
     queryKey: ["tenant-contracts", params],
     queryFn: ({ signal }) => tenantContractService.getContracts(params, signal),
+    placeholderData: (previous) => previous,
     enabled,
     retry: 1,
   });

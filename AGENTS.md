@@ -24,3 +24,13 @@ Monorepo gồm `boarding-house-frontend/` (Next.js 16, React 19, Tailwind v4, Ta
 - Database & API: [docs/03-database/README.md](docs/03-database/README.md), [docs/04-api/README.md](docs/04-api/README.md)
 - Triển khai & Auth Recovery: [docs/06-deployment/README.md](docs/06-deployment/README.md), [docs/06-deployment/PASSWORD_RECOVERY.md](docs/06-deployment/PASSWORD_RECOVERY.md)
 - Báo cáo QA gần nhất: [docs/qa/QA_AUTH_RECOVERY_2026-11-26.md](docs/qa/QA_AUTH_RECOVERY_2026-11-26.md), [docs/qa/QA_DEPLOY_2026-11-25.md](docs/qa/QA_DEPLOY_2026-11-25.md)
+
+## Quy tắc workspace SmartHome AI
+
+- Trước khi sửa mã nguồn, kiểm tra `git rev-parse --show-toplevel` và resolve đường dẫn: repository phát triển chính duy nhất là `D:/DATN/Quanlyvavanhanhnhatro`. `D:/ĐATN` là junction tới `D:/DATN`; giữ nguyên junction và không coi đó là một bản nguồn khác.
+- Chỉ chỉnh sửa mã nguồn nghiệp vụ trong repository chính. Không sửa bản v2, repository QA, source-backups, archive hoặc thư mục backend nằm ngoài repo để triển khai thay đổi nghiệp vụ. Dùng workdir và đường dẫn tuyệt đối đúng repo; không ghi đè thay đổi chưa commit.
+- Tạo dữ liệu kiểm thử mới theo nhiệm vụ tại `D:/DATN/test-data/<loại>/<task>/<timestamp>/`, với các nhóm `mysql`, `browsers`, `workspaces`, `artifacts`, `tools`. Không tạo thêm bản sao nguồn, datadir MySQL, log, JAR hoặc JSON kiểm thử rải ở gốc `D:/DATN`/`D:/ĐATN`. Không giả định mọi fixture cũ đã hỗ trợ biến test root; kiểm tra producer/consumer trước khi chạy.
+- Ghi registry cho mỗi instance kiểm thử tại `D:/DATN/test-data/registry/`: task, source revision, đường dẫn, port, PID, datadir, thời điểm và retention. Kiểm tra cổng/đích trước khi khởi động; không dùng Database thật cổng3306 cho test.
+- Không tự động xóa backup, dữ liệu kiểm thử, datadir hoặc workspace cũ. Mọi delete/move/rename phải có phạm vi/đường dẫn được người dùng duyệt; xác minh resolved path, reparse point, Git/uncommitted và tiến trình đang dùng. Archive là dữ liệu tham khảo, không phải repo phát triển.
+- Không đưa secret, file .env thực, dump Database, ảnh/bằng chứng chứa dữ liệu cá nhân hoặc browser profile vào Git. Báo cáo nhỏ và metadata đã lược bí mật có thể lưu trong `docs/qa`; dữ liệu nhạy cảm/backup phải ở vùng riêng có ACL phù hợp.
+- Bảo vệ `local-backups`, `local-operations`, các cấu hình riêng, Database đang hoạt động và bằng chứng V51/V52 trong khi triển khai; chỉ tổ chức lại chúng khi có phê duyệt riêng. Không tự áp migration, restart dịch vụ chính, commit/push/deploy từ một tác vụ kiểm kê hoặc dọn workspace.

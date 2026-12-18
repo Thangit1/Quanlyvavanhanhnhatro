@@ -39,13 +39,17 @@ public class TenantContractServiceImpl implements TenantContractService {
     @Override
     @Transactional(readOnly = true)
     public ContractPage getContracts(AuthenticatedUser principal, String status, int page, int size, String sort) {
+        return getContracts(principal,status,page,size,sort,null);
+    }
+    @Override @Transactional(readOnly = true)
+    public ContractPage getContracts(AuthenticatedUser principal, String status, int page, int size, String sort, String keyword) {
         requireTenant(principal);
         if (page < 0 || size < 1 || size > 50) throw badRequest("PAGINATION_INVALID", "Thông tin phân trang không hợp lệ.");
         String normalizedStatus = normalizeStatus(status);
         String safeSort = Set.of("startDate,asc", "startDate,desc", "endDate,asc", "endDate,desc")
                 .contains(sort) ? sort : "endDate,desc";
-        long total = repository.countContracts(principal.id(), normalizedStatus);
-        return new ContractPage(repository.findContracts(principal.id(), normalizedStatus, page, size, safeSort),
+        long total = repository.countContracts(principal.id(), normalizedStatus,keyword);
+        return new ContractPage(repository.findContracts(principal.id(), normalizedStatus, page, size, safeSort,keyword),
                 page, size, total, (int) Math.ceil((double) total / size));
     }
 

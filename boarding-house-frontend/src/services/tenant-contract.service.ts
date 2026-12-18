@@ -13,6 +13,7 @@ export interface ContractQuery {
   page?: number;
   size?: number;
   sort?: string;
+  keyword?: string;
 }
 
 export const tenantContractService = {

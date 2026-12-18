@@ -49,7 +49,7 @@ class MeterEvidenceMysqlTest {
         otherProperty=insert("INSERT INTO properties(owner_id,code,name,address) VALUES("+otherOwner.id()+",'FOREIGN','Foreign','Test')");
         legacyRoom=room(property);legacyMeter=insert("INSERT INTO utility_meters(room_id,meter_type,meter_code,current_reading) VALUES("+legacyRoom+",'ELECTRICITY','LEGACY',100)");
         legacyEvent=insert("INSERT INTO utility_meter_events(meter_id,old_code,new_code,old_reading,new_reading,reason,evidence_reference,actor_id) VALUES("+legacyMeter+",'INITIAL','LEGACY',0,100,'Legacy','Manual old record',"+owner.id()+")");
-        var before=snapshot();Flyway.configure().dataSource(ds).load().migrate();assertThat(snapshot()).isEqualTo(before);
+        var before=snapshot();Flyway.configure().dataSource(ds).target("50").load().migrate();assertThat(snapshot()).isEqualTo(before);
         guard=new RoomLifecycleGuard(db);meters=new RoomMeterService(db,guard);
         evidence=new MeterEvidenceService(new MeterEvidenceRepository(db),guard,new PropertyImageStorage("D:/DATN/meter-validator-unused"));
         assertThat(evidence.history(owner,legacyRoom,0).getFirst()).containsEntry("evidence_reference","Manual old record");

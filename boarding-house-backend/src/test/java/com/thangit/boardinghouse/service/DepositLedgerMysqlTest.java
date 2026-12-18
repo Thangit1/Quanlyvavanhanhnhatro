@@ -28,6 +28,7 @@ import org.springframework.jdbc.support.JdbcTransactionManager;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class DepositLedgerMysqlTest {
     JdbcClient db;TransactionTemplate tx;DepositLedgerService ledger;RentalLifecycleServiceImpl lifecycle;
+    ContractCodeService codes;
     DriverManagerDataSource dataSource;
     AccountantPortalRepository accounting;ContractOnboardingService onboarding;CheckoutSettlementService checkoutWorkflow;
     final AuthenticatedUser owner=new AuthenticatedUser(1L,"owner@test.invalid",RoleCode.OWNER);
@@ -59,7 +60,8 @@ class DepositLedgerMysqlTest {
         db.sql("INSERT INTO deposit_transactions(deposit_id,transaction_code,transaction_type,amount,transacted_by) VALUES(:id,'LEGACY-RECEIPT','COLLECT',500000,3)").param("id",legacyReviewDeposit).update();
         var flyway=Flyway.configure().dataSource(ds);if(target!=null)flyway.target(target);flyway.load().migrate();
         var guard=new RoomLifecycleGuard(db);var repo=new RentalLifecycleRepository(db,guard);accounting=new AccountantPortalRepository(db);
-        onboarding=new ContractOnboardingService(db,guard,accounting);ledger=new DepositLedgerService(db,repo,accounting,onboarding);lifecycle=new RentalLifecycleServiceImpl(repo,ledger,guard,onboarding);
+        codes=new ContractCodeService(db,ds);Runtime.getRuntime().addShutdownHook(new Thread(codes::close));
+        onboarding=new ContractOnboardingService(db,guard,accounting);ledger=new DepositLedgerService(db,repo,accounting,onboarding);lifecycle=new RentalLifecycleServiceImpl(repo,ledger,guard,onboarding,codes);
         checkoutWorkflow=new CheckoutSettlementService(db,ledger,guard);lifecycle.setCheckoutWorkflow(checkoutWorkflow);
         System.out.println("Prompt03 isolated MySQL schema retained: "+schema);
     }

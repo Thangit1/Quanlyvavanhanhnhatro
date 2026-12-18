@@ -1,13 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import type { OnboardingDetail } from "@/types/contract-onboarding";
-import { formatDate } from "@/lib/format";
+import { dateInputValue, formatDate, formatDateOnly } from "@/lib/format";
+import { apiErrorMessage } from "@/lib/api-error";
 
-const input = "mt-1 w-full rounded-xl border border-input px-3 py-2 text-sm";
+const input =
+  "mt-1 w-full rounded-xl border border-input bg-card px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring";
 const button =
-  "rounded-xl bg-blue-700 px-4 py-2 text-sm text-white disabled:opacity-40";
+  "rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-40";
 
 export function OnboardingIdentityProfile({
   detail: d,
@@ -23,6 +25,12 @@ export function OnboardingIdentityProfile({
   const [editing, setEditing] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [reviewed, setReviewed] = useState(false);
+  const [reference, setReference] = useState("");
+  const [verifying, setVerifying] = useState(false);
+  const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(
+    null,
+  );
+  const reviewLock = useRef(false);
   const p = d.identityProfile;
   if (!p) return null;
   return (
@@ -31,6 +39,14 @@ export function OnboardingIdentityProfile({
       className="scroll-mt-6 space-y-3 rounded-xl border p-4"
     >
       <h3 className="font-semibold">Hồ sơ định danh người thuê</h3>
+      {notice && (
+        <p
+          role={notice.error ? "alert" : "status"}
+          className={`text-sm ${notice.error ? "text-danger" : "text-success"}`}
+        >
+          {notice.text}
+        </p>
+      )}
       <dl className="grid gap-2 text-sm sm:grid-cols-2">
         {p.fields.map((f) => (
           <div
@@ -47,11 +63,35 @@ export function OnboardingIdentityProfile({
         ))}
       </dl>
       {d.identityVerified && p.verification ? (
-        <p role="status" className="text-sm text-success">
-          Đã đối chiếu bởi {String(p.verification.actor_name)} ·{" "}
-          {formatDate(String(p.verification.verified_at), true)} · Tham chiếu:{" "}
-          {String(p.verification.evidence_reference)}
-        </p>
+        <div
+          role="status"
+          className="space-y-2 rounded-xl bg-muted p-3 text-sm"
+        >
+          <p className="font-semibold text-success">Hồ sơ đã xác minh</p>
+          <dl className="grid gap-2 sm:grid-cols-2">
+            <div>
+              <dt className="text-muted-foreground">Người thực hiện</dt>
+              <dd>{String(p.verification.actor_name ?? "—")}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Thời gian xác minh</dt>
+              <dd>
+                {formatDate(
+                  p.verification.verified_at
+                    ? String(p.verification.verified_at)
+                    : null,
+                  true,
+                )}
+              </dd>
+            </div>
+            <div className="min-w-0 sm:col-span-2">
+              <dt className="text-muted-foreground">Mã tham chiếu chứng từ</dt>
+              <dd className="break-words">
+                {String(p.verification.evidence_reference ?? "—")}
+              </dd>
+            </div>
+          </dl>
+        </div>
       ) : (
         <p className="text-sm text-warning">
           {p.complete
@@ -62,7 +102,7 @@ export function OnboardingIdentityProfile({
       {p.canEdit && (
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || verifying}
           className={button}
           onClick={() => setEditing(true)}
         >
@@ -129,8 +169,8 @@ export function OnboardingIdentityProfile({
                 type="date"
                 name="dateOfBirth"
                 required
-                max={new Date().toLocaleDateString("en-CA")}
-                defaultValue={p.date_of_birth ?? ""}
+                max={dateInputValue(new Date().toISOString())}
+                defaultValue={dateInputValue(p.date_of_birth)}
                 className={input}
               />
             </label>
@@ -204,11 +244,13 @@ export function OnboardingIdentityProfile({
       {p.complete && d.progress.canVerifyIdentity && !editing && (
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || verifying}
           className={button}
           onClick={() => {
             setReviewing(true);
             setReviewed(false);
+            setReference("");
+            setNotice(null);
           }}
         >
           Xác minh hồ sơ
@@ -220,16 +262,50 @@ export function OnboardingIdentityProfile({
           className="space-y-3 rounded-xl bg-accent p-4"
           onSubmit={async (e) => {
             e.preventDefault();
-            if (!reviewed) return;
-            if (
-              await act("identity-verification", {
-                reference: new FormData(e.currentTarget).get("reference"),
+            if (busy || reviewLock.current) return;
+            const actualReference = reference.trim();
+            if (!actualReference || !reviewed) {
+              setNotice({
+                error: true,
+                text: !actualReference
+                  ? "Vui lòng nhập mã tham chiếu chứng từ thực tế đã kiểm tra."
+                  : "Cần xác nhận đã đối chiếu chứng từ thực tế.",
+              });
+              return;
+            }
+            reviewLock.current = true;
+            setVerifying(true);
+            setNotice(null);
+            try {
+              const success = await act("identity-verification", {
+                reference: actualReference,
                 documentsReviewed: reviewed,
                 dataHash: p.dataHash,
-              })
-            ) {
-              setReviewing(false);
-              setReviewed(false);
+              });
+              if (success) {
+                setReviewing(false);
+                setReviewed(false);
+                setReference("");
+                setNotice({
+                  error: false,
+                  text: "Đã xác minh hồ sơ người thuê.",
+                });
+              } else
+                setNotice({
+                  error: true,
+                  text: "Xác minh chưa thành công. Vui lòng kiểm tra thông báo lỗi và thử lại.",
+                });
+            } catch (error) {
+              setNotice({
+                error: true,
+                text: apiErrorMessage(
+                  error,
+                  "Không thể xác minh hồ sơ. Vui lòng thử lại.",
+                ),
+              });
+            } finally {
+              reviewLock.current = false;
+              setVerifying(false);
             }
           }}
         >
@@ -241,7 +317,9 @@ export function OnboardingIdentityProfile({
               <div key={f.key}>
                 <dt>{f.label}</dt>
                 <dd className="whitespace-pre-wrap">
-                  {String(p[f.key as keyof typeof p] ?? "")}
+                  {f.key === "date_of_birth"
+                    ? formatDateOnly(p.date_of_birth)
+                    : String(p[f.key as keyof typeof p] ?? "")}
                 </dd>
               </div>
             ))}
@@ -256,6 +334,10 @@ export function OnboardingIdentityProfile({
               name="reference"
               required
               maxLength={500}
+              placeholder="Ví dụ: HS-NT-001 hoặc BBXM-20261218-001"
+              value={reference}
+              onChange={(e) => setReference(e.target.value)}
+              disabled={busy || verifying}
               className={input}
               aria-describedby="identity-reference-help"
             />
@@ -264,21 +346,26 @@ export function OnboardingIdentityProfile({
             id="identity-reference-help"
             className="text-xs text-secondary-foreground"
           >
-            Nhập mã hồ sơ, mã tệp giấy tờ hoặc số biên bản đã kiểm tra để truy
-            vết. Đây không phải mã OTP và không thay thế việc xem chứng từ.
+            Nhập mã hồ sơ, mã chứng từ hoặc số biên bản thực tế đã kiểm tra để
+            phục vụ tra cứu và đối chiếu khi cần thiết.
           </p>
           <label className="flex gap-2 text-sm">
             <input
               required
               type="checkbox"
               checked={reviewed}
+              disabled={busy || verifying}
               onChange={(e) => setReviewed(e.target.checked)}
             />
             Tôi đã kiểm tra chứng từ thực tế và xác nhận thông tin hồ sơ khớp
             với giấy tờ.
           </label>
-          <button disabled={busy || !reviewed} className={button}>
-            Xác nhận đã đối chiếu hồ sơ
+          <button
+            type="submit"
+            disabled={busy || verifying || !reviewed || !reference.trim()}
+            className={button}
+          >
+            {verifying ? "Đang xác minh…" : "Xác nhận đã đối chiếu hồ sơ"}
           </button>
         </form>
       )}

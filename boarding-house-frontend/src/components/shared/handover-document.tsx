@@ -11,6 +11,11 @@ import type {
   OnboardingRow,
 } from "@/types/contract-onboarding";
 
+import {
+  HandoverEvidenceGallery,
+  HandoverReportSearch,
+} from "./handover-evidence";
+
 const conditions: Record<string, string> = {
   NEW: "Mới",
   GOOD: "Tốt",
@@ -72,6 +77,7 @@ export function HandoverDocumentView({
               g.scheduledDate ? formatDate(String(g.scheduledDate)) : null,
             ],
             ["Thời điểm chốt", formatDate(d.createdAt, true)],
+            ["Người lập", d.actorName],
             ["Tình trạng phòng", g.roomCondition],
           ].map(([label, v]) => (
             <div key={String(label)}>
@@ -194,7 +200,8 @@ export function HandoverDocumentView({
         <p className="text-muted-foreground">
           Phiên bản này lưu tổng số, chưa tách số chìa khóa và số thẻ riêng.
         </p>
-        <p>Tham chiếu biên bản: {value(g.reference)}</p>
+        <p>Tham chiếu biên bản giấy: {value(g.reference)}</p>
+        <HandoverEvidenceGallery files={d.evidenceFiles ?? []} />
         <p className="whitespace-pre-wrap">
           Ghi chú bàn giao:{" "}
           {g.note ? String(g.note) : "Không có ghi chú bổ sung"}
@@ -341,6 +348,7 @@ export function HandoverDocumentPanel({
       </div>
       {historyOpen && (
         <div className="space-y-2 rounded-lg bg-muted p-3">
+          {portal !== "accountant" && <HandoverReportSearch portal={portal} />}
           <button
             type="button"
             className="text-link underline"

@@ -40,8 +40,9 @@ public class DirectContractService {
     private final RoomLifecycleGuard rooms;
     private final ContractOnboardingService onboarding;
     private final AdminTenantRepository tenants;
-    public DirectContractService(JdbcClient db,RoomLifecycleGuard rooms,ContractOnboardingService onboarding,AdminTenantRepository tenants) {
-        this.db=db; this.rooms=rooms; this.onboarding=onboarding; this.tenants=tenants;
+    private final ContractCodeService codes;
+    public DirectContractService(JdbcClient db,RoomLifecycleGuard rooms,ContractOnboardingService onboarding,AdminTenantRepository tenants,ContractCodeService codes) {
+        this.db=db; this.rooms=rooms; this.onboarding=onboarding; this.tenants=tenants;this.codes=codes;
     }
     private AuthException invalid(String code,String message) {return new AuthException(HttpStatus.CONFLICT,code,message);}
     private void access(AuthenticatedUser p,long property) {
@@ -83,7 +84,7 @@ public class DirectContractService {
         if(!tenants.canAccessTenant(p.id(),p.activeRole(),profile)||!db.sql("SELECT EXISTS(SELECT 1 FROM tenant_profiles tp WHERE tp.id=:id AND (tp.management_property_id=:p OR EXISTS(SELECT 1 FROM tenant_residences tr WHERE tr.tenant_profile_id=tp.id AND tr.property_id=:p)))").param("id",profile).param("p",property).query(Boolean.class).single())throw new AuthException(HttpStatus.FORBIDDEN,"TENANT_SCOPE_DENIED","Hồ sơ không thuộc nhà trọ đã chọn.");
         var person=db.sql("SELECT user_id FROM tenant_profiles WHERE id=:id FOR UPDATE").param("id",profile).query().singleRow();
         var params=new HashMap<String,Object>();
-        params.put("room",r.roomId());params.put("profile",profile);params.put("code","HD-"+UUID.randomUUID());
+        params.put("room",r.roomId());params.put("profile",profile);params.put("code",codes.nextCode(r.roomId()));
         params.put("start",terms.startDate());params.put("end",terms.endDate());params.put("deposit",terms.depositAmount());
         params.put("rent",terms.monthlyRent()==null?room.get("monthly_rent"):terms.monthlyRent());
         params.put("due",terms.paymentDueDay());params.put("notice",terms.noticePeriodDays());params.put("initial",terms.initialPaymentRequired());

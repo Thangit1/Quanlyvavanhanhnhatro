@@ -20,6 +20,53 @@ class ContractOnboardingMysqlTest {
     @BeforeAll void setup() throws Exception {f.setup("prompt05_test_",null);f.onboarding.setTenants(new com.thangit.boardinghouse.service.impl.AdminTenantServiceImpl(new AdminTenantRepository(f.db,new RoomLifecycleGuard(f.db)),new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder()));}
     @SuppressWarnings("unchecked") Map<String,Object> identity(Case a){return (Map<String,Object>)f.onboarding.detail(f.owner,a.contract).get("identityProfile");}
     IdentityProfile identityUpdate(Case a,String address){var p=identity(a);return new IdentityProfile("Test renter",LocalDate.of(2000,1,1),"0912345678","CCCD",null,address,p.get("dataHash").toString());}
+    Case manualIdentityFixture(){
+        var a=draft();f.ready(a.contract,a.checkin);
+        f.db.sql("UPDATE tenant_profiles SET date_of_birth='2006-01-19' WHERE id=:id").param("id",a.booking.profile()).update();
+        f.db.sql("DELETE FROM tenant_identity_verifications WHERE tenant_profile_id=:id").param("id",a.booking.profile()).update();
+        return a;
+    }
+    @Test void birthdayIsDateOnlyAndEvidenceRequiresManualReview(){
+        var a=manualIdentityFixture();var p=identity(a);String hash=p.get("dataHash").toString();
+        assertThat(p).containsEntry("date_of_birth","2006-01-19");
+        assertThat(new tools.jackson.databind.json.JsonMapper().writeValueAsString(p)).contains("\"date_of_birth\":\"2006-01-19\"").doesNotContain("2006-01-18T17");
+        assertThat(f.onboarding.detail(f.owner,a.contract)).containsEntry("identityVerified",false);
+        for(String reference:Arrays.asList(null,"","  \t ","x".repeat(501)))f.error("IDENTITY_REFERENCE_REQUIRED",()->f.run(()->f.onboarding.verifyIdentityReviewed(f.owner,a.contract,new IdentityReview(reference,true,hash))));
+        f.error("IDENTITY_REVIEW_REQUIRED",()->f.run(()->f.onboarding.verifyIdentityReviewed(f.owner,a.contract,new IdentityReview("HS-NT-001",false,hash))));
+        f.error("PROFILE_VERSION_CONFLICT",()->f.run(()->f.onboarding.verifyIdentityReviewed(f.owner,a.contract,new IdentityReview("HS-NT-001",true,"f".repeat(64)))));
+        assertThat(count("tenant_identity_verifications","tenant_profile_id="+a.booking.profile())).isZero();
+    }
+    @Test @SuppressWarnings("unchecked") void manualVerificationPersistsActorTimeReferenceAndCurrentStateWithoutDuplicates(){
+        var a=manualIdentityFixture();String hash=identity(a).get("dataHash").toString();
+        var request=new IdentityReview("  HS-NT-001  ",true,hash);
+        f.run(()->f.onboarding.verifyIdentityReviewed(f.owner,a.contract,request));
+        f.run(()->f.onboarding.verifyIdentityReviewed(f.owner,a.contract,request));
+        assertThat(count("tenant_identity_verifications","tenant_profile_id="+a.booking.profile())).isOne();
+        var saved=f.db.sql("SELECT verified_by,verified_at,evidence_reference,data_hash FROM tenant_identity_verifications WHERE tenant_profile_id=:id").param("id",a.booking.profile()).query().singleRow();
+        assertThat(((Number)saved.get("verified_by")).longValue()).isEqualTo(f.owner.id());assertThat(saved.get("verified_at")).isNotNull();
+        assertThat(saved).containsEntry("evidence_reference","HS-NT-001").containsEntry("data_hash",hash);
+        assertThat(f.onboarding.detail(f.owner,a.contract)).containsEntry("identityVerified",true);
+        var p=identity(a);assertThat(p.get("identity_number").toString()).startsWith("•");
+        var visible=(Map<String,Object>)p.get("verification");assertThat(visible).containsEntry("evidence_reference","HS-NT-001");assertThat(visible.get("actor_name")).isNotNull();assertThat(visible.get("verified_at")).isNotNull();
+        assertThat(count("contracts","id="+a.contract+" AND status='PENDING_CONFIRMATION'")).isOne();
+        f.db.sql("UPDATE tenant_profiles SET permanent_address='New fixture address' WHERE id=:id").param("id",a.booking.profile()).update();
+        assertThat(f.onboarding.detail(f.owner,a.contract)).containsEntry("identityVerified",false);
+        assertThat(count("tenant_identity_verifications","tenant_profile_id="+a.booking.profile())).isOne();
+    }
+    @Test void manualVerificationRequiresManagerScopeAndExplicitCapability(){
+        var a=manualIdentityFixture();String hash=identity(a).get("dataHash").toString();var request=new IdentityReview("BBXM-20261218-001",true,hash);
+        var manager=new AuthenticatedUser(2L,"manager@test.invalid",RoleCode.MANAGER);
+        assertThatThrownBy(()->f.run(()->f.onboarding.verifyIdentityReviewed(manager,a.contract,request))).isInstanceOf(com.thangit.boardinghouse.common.exception.AuthException.class);
+        assertThatThrownBy(()->f.run(()->f.onboarding.verifyIdentityReviewed(new AuthenticatedUser(4L,"other@test.invalid",RoleCode.OWNER),a.contract,request))).isInstanceOf(com.thangit.boardinghouse.common.exception.AuthException.class);
+        assertThatThrownBy(()->f.run(()->f.onboarding.verifyIdentityReviewed(f.tenant,a.contract,request))).isInstanceOf(com.thangit.boardinghouse.common.exception.AuthException.class);
+        f.db.sql("INSERT IGNORE INTO user_roles(user_id,role_id) SELECT 2,id FROM roles WHERE code='MANAGER'").update();
+        var permissions=new com.thangit.boardinghouse.security.PropertyAuthorization(f.db,new com.thangit.boardinghouse.security.SecurityAudit(f.db));
+        f.run(()->permissions.assignManager(f.owner,a.booking.property(),new com.thangit.boardinghouse.security.PropertyAuthorization.ManagerAssignment(2L,Set.of(),"Fixture read only")));
+        f.error("PROPERTY_CAPABILITY_DENIED",()->f.run(()->f.onboarding.verifyIdentityReviewed(manager,a.contract,request)));
+        f.run(()->permissions.assignManager(f.owner,a.booking.property(),new com.thangit.boardinghouse.security.PropertyAuthorization.ManagerAssignment(2L,Set.of(com.thangit.boardinghouse.security.PropertyAuthorization.Capability.CONTRACT_APPROVE),"Fixture manual approval")));
+        f.run(()->f.onboarding.verifyIdentityReviewed(manager,a.contract,request));
+        assertThat(f.db.sql("SELECT verified_by FROM tenant_identity_verifications WHERE tenant_profile_id=:id").param("id",a.booking.profile()).query(Long.class).single()).isEqualTo(manager.id());
+    }
     @Test @SuppressWarnings("unchecked") void missingAddressIsFriendlyAndCanBeCompletedWithoutLosingOtherFields(){
         var a=draft();f.ready(a.contract,a.checkin);
         f.db.sql("UPDATE tenant_profiles SET permanent_address=NULL,occupation='KEEP-OCCUPATION',note='KEEP-NOTE',identity_issued_place='KEEP-PLACE' WHERE id=:id").param("id",a.booking.profile()).update();

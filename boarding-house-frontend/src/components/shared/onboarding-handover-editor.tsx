@@ -1,11 +1,17 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { NumberInput } from "@/components/ui/number-input";
 import type {
   OnboardingDetail,
   OnboardingRow,
 } from "@/types/contract-onboarding";
 import { formatDate } from "@/lib/format";
+
+import {
+  HandoverEvidenceInput,
+  HandoverEvidenceGallery,
+} from "./handover-evidence";
+import type { HandoverEvidenceFile } from "@/services/handover-evidence.service";
 
 const input = "mt-1 w-full rounded-xl border border-input px-3 py-2 text-sm";
 const button =
@@ -27,6 +33,12 @@ export function OnboardingHandoverEditor({
   act: (path: string, payload: unknown, put?: boolean) => Promise<boolean>;
 }) {
   const ci = d.checkin!;
+  const [files, setFiles] = useState<HandoverEvidenceFile[]>(
+    d.handoverDocument?.evidenceFiles ?? [],
+  );
+  const [uploadBusy, setUploadBusy] = useState(false);
+  const saving = useRef(false);
+  const blocked = busy || uploadBusy;
   const [step, setStep] = useState(1);
   const [assets, setAssets] = useState<OnboardingRow[]>(
     (d.assets ?? []).map((a) => ({
@@ -71,39 +83,46 @@ export function OnboardingHandoverEditor({
         className="space-y-3"
         onSubmit={async (e) => {
           e.preventDefault();
+          if (blocked || saving.current) return;
           if (step < 3) {
             setStep(step + 1);
             setReviewed(false);
             return;
           }
-          if (!reviewed) return;
-          await act(
-            "handover",
-            {
-              version: Number(ci.version),
-              scheduledDate: date,
-              electricityReading:
-                readings.ELECTRICITY === ""
-                  ? null
-                  : Number(readings.ELECTRICITY),
-              waterReading:
-                readings.WATER === "" ? null : Number(readings.WATER),
-              keysCardsCount: Number(keys),
-              reference,
-              roomCondition: roomCondition.trim() || null,
-              handoverNote: handoverNote.trim() || null,
-              confirmLandlord: reviewed,
-              expectedContextHash: d.handoverContextHash,
-              assets: assets.map((a) => ({
-                roomAssetId: a.room_asset_id,
-                assetName: a.asset_name,
-                quantity: Number(a.quantity),
-                conditionStatus: a.condition_status,
-                note: a.note,
-              })),
-            },
-            true,
-          );
+          if (!reviewed || (!files.length && !reference.trim())) return;
+          saving.current = true;
+          try {
+            await act(
+              "handover",
+              {
+                version: Number(ci.version),
+                scheduledDate: date,
+                electricityReading:
+                  readings.ELECTRICITY === ""
+                    ? null
+                    : Number(readings.ELECTRICITY),
+                waterReading:
+                  readings.WATER === "" ? null : Number(readings.WATER),
+                keysCardsCount: Number(keys),
+                reference: reference.trim(),
+                evidenceIds: files.map((f) => f.id),
+                roomCondition: roomCondition.trim() || null,
+                handoverNote: handoverNote.trim() || null,
+                confirmLandlord: reviewed,
+                expectedContextHash: d.handoverContextHash,
+                assets: assets.map((a) => ({
+                  roomAssetId: a.room_asset_id,
+                  assetName: a.asset_name,
+                  quantity: Number(a.quantity),
+                  conditionStatus: a.condition_status,
+                  note: a.note,
+                })),
+              },
+              true,
+            );
+          } finally {
+            saving.current = false;
+          }
         }}
       >
         {step === 1 && (
@@ -170,7 +189,7 @@ export function OnboardingHandoverEditor({
             </p>
             <button
               type="button"
-              disabled={busy}
+              disabled={blocked}
               className="text-sm text-link underline"
               onClick={async () => {
                 if (
@@ -268,10 +287,11 @@ export function OnboardingHandoverEditor({
               />
             </label>
             <label className="block text-sm">
-              Tham chiếu biên bản / ảnh bàn giao
+              Mã tham chiếu biên bản giấy thực tế
               <input
                 name="handoverReference"
-                required
+                required={!files.length}
+                placeholder="Nhập mã biên bản giấy nếu không tải ảnh"
                 maxLength={500}
                 value={reference}
                 onChange={(e) => setReference(e.target.value)}
@@ -280,6 +300,25 @@ export function OnboardingHandoverEditor({
             </label>
           </>
         )}
+        <div hidden={step !== 2}>
+          <label className="mb-3 block text-sm">
+            Mã biên bản bàn giao
+            <input readOnly className={input} value="Cấp khi lưu thành công" />
+          </label>
+          {d.handoverDocument && (
+            <p className="mb-3 text-xs text-muted-foreground">
+              Phiên bản hiện tại: {d.handoverDocument.code}. Nội dung mới cần
+              hai bên xác nhận lại.
+            </p>
+          )}
+          <HandoverEvidenceInput
+            contract={d.contractId}
+            files={files}
+            onChange={setFiles}
+            disabled={busy}
+            onBusyChange={setUploadBusy}
+          />
+        </div>
         {step === 3 && (
           <div className="space-y-2 rounded-xl bg-accent p-4 text-sm">
             <h4 className="font-semibold">Xem trước biên bản</h4>
@@ -312,6 +351,11 @@ export function OnboardingHandoverEditor({
             <p className="whitespace-pre-wrap">
               Ghi chú bàn giao: {handoverNote || "Không có ghi chú bổ sung"}
             </p>
+            <p>
+              Mã biên bản mới: Cấp khi lưu thành công · {files.length} ảnh minh
+              chứng
+            </p>
+            <HandoverEvidenceGallery files={files} />
             <label className="flex items-start gap-2">
               <input
                 type="checkbox"
@@ -341,7 +385,11 @@ export function OnboardingHandoverEditor({
             </button>
           )}
           <button
-            disabled={busy || (step === 3 && !reviewed)}
+            disabled={
+              blocked ||
+              (step === 3 &&
+                (!reviewed || (!files.length && !reference.trim())))
+            }
             className={button}
           >
             {step < 3

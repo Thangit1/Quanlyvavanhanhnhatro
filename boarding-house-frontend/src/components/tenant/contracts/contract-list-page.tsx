@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FileCheck2, FileClock, Files, History, Search } from "lucide-react";
 import { useAuth } from "@/providers/auth-provider";
 import { useTenantContracts } from "@/hooks/use-tenant-contracts";
@@ -25,13 +25,23 @@ export function ContractListPage() {
   const { user } = useAuth();
   const [tab, setTab] = useState<Tab>("CURRENT");
   const [search, setSearch] = useState("");
+  const [keyword, setKeyword] = useState("");
+  const [page, setPage] = useState(0);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setKeyword(search.trim());
+      setPage(0);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
   const [sort, setSort] = useState("endDate,desc");
   const [downloading, setDownloading] = useState<number | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const query = useTenantContracts(user?.activeRole === "TENANT", {
-    page: 0,
+    page,
     size: 50,
     sort,
+    keyword: keyword || undefined,
   });
   const contracts = useMemo(
     () => query.data?.content ?? [],
@@ -61,15 +71,8 @@ export function ContractListPage() {
         : tab === "EXPIRING"
           ? groups.expiring
           : groups.history;
-    const term = search.trim().toLocaleLowerCase("vi");
-    return !term
-      ? source
-      : source.filter((item) =>
-          `${item.contractCode} ${item.roomCode} ${item.propertyName}`
-            .toLocaleLowerCase("vi")
-            .includes(term),
-        );
-  }, [groups, search, tab]);
+    return source;
+  }, [groups, tab]);
 
   async function download(contract: ContractSummary) {
     setActionError(null);
@@ -198,7 +201,7 @@ export function ContractListPage() {
                   <input
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Mã hợp đồng hoặc phòng"
+                    placeholder="Mã hợp đồng, phòng, người thuê, nhà trọ"
                     className="w-full rounded-xl border border-input py-2 pl-9 pr-3 text-sm focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 focus:border-ring sm:w-64"
                   />
                 </label>
@@ -206,7 +209,10 @@ export function ContractListPage() {
                   <span className="sr-only">Sắp xếp</span>
                   <select
                     value={sort}
-                    onChange={(event) => setSort(event.target.value)}
+                    onChange={(event) => {
+                      setSort(event.target.value);
+                      setPage(0);
+                    }}
                     className="w-full rounded-xl border border-input bg-card px-3 py-2 text-sm sm:w-auto"
                   >
                     <option value="endDate,desc">Ngày kết thúc mới nhất</option>
@@ -219,7 +225,11 @@ export function ContractListPage() {
               </div>
             </div>
           </section>
-          <section aria-live="polite" className="space-y-4">
+          <section
+            aria-live="polite"
+            aria-busy={query.isFetching}
+            className="space-y-4"
+          >
             {visible.length ? (
               visible.map((contract) => (
                 <ContractCard
@@ -239,6 +249,32 @@ export function ContractListPage() {
               />
             )}
           </section>
+          {query.data.totalPages > 1 && (
+            <nav
+              aria-label="Phân trang hợp đồng"
+              className="flex flex-wrap items-center justify-center gap-3 text-sm"
+            >
+              <button
+                type="button"
+                disabled={page === 0 || query.isFetching}
+                onClick={() => setPage((value) => value - 1)}
+                className="rounded-xl border px-4 py-2 disabled:opacity-50"
+              >
+                Trang trước
+              </button>
+              <span>
+                Trang {page + 1} / {query.data.totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={page + 1 >= query.data.totalPages || query.isFetching}
+                onClick={() => setPage((value) => value + 1)}
+                className="rounded-xl border px-4 py-2 disabled:opacity-50"
+              >
+                Trang sau
+              </button>
+            </nav>
+          )}
         </>
       )}
     </main>

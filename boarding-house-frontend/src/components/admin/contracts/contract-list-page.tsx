@@ -289,7 +289,7 @@ export function AdminContractListPage() {
                   <input
                     value={keywordInput}
                     onChange={(event) => setKeywordInput(event.target.value)}
-                    placeholder="Mã hợp đồng, khách thuê, SĐT, phòng..."
+                    placeholder="Mã hợp đồng, phòng, người thuê, nhà trọ, SĐT..."
                     className="min-h-11 w-full rounded-xl border border-input py-2.5 pl-9 pr-3 text-sm focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 transition focus:border-ring focus:ring-2 focus:ring-ring"
                   />
                 </label>
@@ -460,7 +460,8 @@ function ContractTableRow({ contract }: { contract: AdminContractRow }) {
       <td className="px-5 py-4">
         <Link
           href={`/admin/contracts/${contract.id}`}
-          className="font-bold text-link hover:underline"
+          className="break-words font-bold text-link hover:underline"
+          title={contract.contractCode}
         >
           {contract.contractCode}
         </Link>
@@ -534,8 +535,11 @@ function ContractMobileCard({ contract }: { contract: AdminContractRow }) {
   return (
     <article className="surface-card p-4 ">
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-link">
+        <div className="min-w-0">
+          <p
+            className="break-words text-xs font-semibold uppercase tracking-wide text-link"
+            title={contract.contractCode}
+          >
             {contract.contractCode}
           </p>
           <h2 className="mt-1 font-bold text-foreground">

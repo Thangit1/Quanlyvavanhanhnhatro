@@ -83,7 +83,7 @@ public class AdminContractRepository {
                      OR LOWER(COALESCE(tp.phone,u.phone,'')) LIKE :keyword
                      OR LOWER(p.name) LIKE :keyword OR LOWER(r.code) LIKE :keyword)
                     """);
-            params.put("keyword", "%" + keyword.trim().toLowerCase() + "%");
+            params.put("keyword", "%" + keyword.trim().toLowerCase(java.util.Locale.ROOT) + "%");
         }
         return new QueryParts(where.toString(), params);
     }
