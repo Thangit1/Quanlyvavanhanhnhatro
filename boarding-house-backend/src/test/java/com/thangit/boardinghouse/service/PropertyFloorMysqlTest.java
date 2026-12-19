@@ -48,13 +48,20 @@ class PropertyFloorMysqlTest {
         legacyFloor=insert("INSERT INTO floors(building_id,code,name) VALUES("+legacyBuilding+",'OLD','Legacy floor')");
         insert("INSERT INTO rooms(property_id,building_id,floor_id,code,monthly_rent) VALUES("+property+","+legacyBuilding+","+legacyFloor+",'LEGACY',1000)");
         var before=snapshot();
+        Map<String,String> originalColumns=new TreeMap<>();
+        for(String table:before.keySet())originalColumns.put(table,String.join(",",db.sql("SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=:table ORDER BY ordinal_position").param("table",table).query(String.class).list().stream().map(column->"`"+column+"`").toList()));
         var oldFloor=db.sql("SELECT * FROM floors WHERE id=:f").param("f",legacyFloor).query().singleRow();
-        Flyway.configure().dataSource(ds).load().migrate();
+        Flyway.configure().dataSource(ds).target("49").load().migrate();
         assertThat(snapshot()).isEqualTo(before);
         var migratedFloor=db.sql("SELECT * FROM floors WHERE id=:f").param("f",legacyFloor).query().singleRow();
         assertThat(migratedFloor).containsAllEntriesOf(oldFloor);
         assertThat(db.sql("SELECT property_id FROM floors WHERE id=:f").param("f",legacyFloor).query(Long.class).single()).isEqualTo(property);
         assertThat(db.sql("SELECT building_id FROM floors WHERE id=:f").param("f",legacyFloor).query(Long.class).single()).isEqualTo(legacyBuilding);
+        Flyway.configure().dataSource(ds).load().migrate();
+        var latestOriginalData=new TreeMap<String,List<Map<String,Object>>>();
+        for(var entry:originalColumns.entrySet())latestOriginalData.put(entry.getKey(),db.sql("SELECT "+entry.getValue()+" FROM `"+entry.getKey()+"`").query().listOfRows());
+        assertThat(latestOriginalData).as("Later migrations preserve all original V48 data").isEqualTo(before);
+        assertThat(db.sql("SELECT * FROM floors WHERE id=:f").param("f",legacyFloor).query().singleRow()).containsAllEntriesOf(migratedFloor);
         repo=new AdminPropertyRepository(db);service=new AdminPropertyServiceImpl(repo,new RoomLifecycleGuard(db));
         System.out.println("Isolated V48 -> V49 schema retained: "+schema+" (port 13319)");
     }

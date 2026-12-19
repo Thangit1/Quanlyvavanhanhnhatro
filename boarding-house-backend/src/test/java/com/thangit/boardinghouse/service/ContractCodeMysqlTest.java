@@ -26,10 +26,16 @@ class ContractCodeMysqlTest {
         f.db.sql("INSERT INTO contract_documents(contract_id,original_name,content_type,file_size,file_content,uploaded_by) VALUES(:id,'legacy.pdf','application/pdf',3,X'010203',1)").param("id",f.legacyContract).update();
         var tables=List.of("contracts","invoices","payments","tenant_deposits","deposit_transactions","contract_versions","rental_checkins","rental_checkouts","communication_deliveries","notifications");
         Map<String,List<Map<String,Object>>> before=new HashMap<>();
+        Map<String,String> originalColumns=new HashMap<>();
+        for(String table:tables)originalColumns.put(table,String.join(",",f.db.sql("SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=:table ORDER BY ordinal_position").param("table",table).query(String.class).list().stream().map(column->"`"+column+"`").toList()));
         for(String table:tables)before.put(table,f.db.sql("SELECT * FROM "+table+" ORDER BY id").query().listOfRows());
         byte[] document=f.db.sql("SELECT file_content FROM contract_documents WHERE contract_id=:id").param("id",f.legacyContract).query(byte[].class).single();
-        Flyway.configure().dataSource(f.dataSource).load().migrate();
+        Flyway.configure().dataSource(f.dataSource).target("51").load().migrate();
         for(String table:tables)assertThat(f.db.sql("SELECT * FROM "+table+" ORDER BY id").query().listOfRows()).as("V51 preserves %s",table).isEqualTo(before.get(table));
+        assertThat(f.db.sql("SELECT file_content FROM contract_documents WHERE contract_id=:id").param("id",f.legacyContract).query(byte[].class).single()).containsExactly(document);
+        // Exercise the current services on the latest schema, while comparing every original column.
+        Flyway.configure().dataSource(f.dataSource).load().migrate();
+        for(String table:tables)assertThat(f.db.sql("SELECT "+originalColumns.get(table)+" FROM "+table+" ORDER BY id").query().listOfRows()).as("Later migrations preserve all original columns in %s",table).isEqualTo(before.get(table));
         assertThat(f.db.sql("SELECT file_content FROM contract_documents WHERE contract_id=:id").param("id",f.legacyContract).query(byte[].class).single()).containsExactly(document);
     }
     @Test void migrationSeedsExistingReadableSequenceWithoutRenamingLegacyCodes(){

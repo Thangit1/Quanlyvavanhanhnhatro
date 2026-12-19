@@ -54,12 +54,14 @@ class Prompt17WorkflowHttpTest {
     IntegrationCenter missingCenter(){var c=mock(IntegrationCenter.class);when(c.config(anyLong(),eq("EMAIL"))).thenAnswer(call->new IntegrationCenter.Config(call.getArgument(0),"EMAIL","SMTP","TEST",false,Map.of(),"NOT_CONFIGURED",0));return c;}
     String base(){return "http://127.0.0.1:"+port+"/api";}
     String key(){return UUID.randomUUID().toString();}
-    @BeforeAll void accounts()throws Exception{
+    @BeforeEach void syntheticBusinessSmtp(){
         // This opt-in Mailpit suite keeps SMTP isolated; never uses owner/environment credentials.
         doAnswer(call -> new IntegrationCenter.Config(call.getArgument(0),"EMAIL","SMTP","TEST",true,Map.of(),"CONFIGURED",1)).when(businessCenter).config(anyLong(),eq("EMAIL"));
         doReturn(true).when(businessAdapters).complete(any());
         doReturn(null).when(businessAdapters).emailPreflight(any(),anyString(),anyString(),anyBoolean());
         doAnswer(call -> { var r=mail.sendEmail(call.getArgument(1,String.class),call.getArgument(2,String.class),call.getArgument(3,String.class)); return new IntegrationAdapters.Outcome(r.status(),r.code(),r.reference(),Map.of("retryable",r.retryable())); }).when(businessAdapters).sendEmail(any(),anyString(),anyString(),anyString(),anyString(),anyBoolean());
+    }
+    @BeforeAll void accounts()throws Exception{
         for(var e:Map.of(1,"OWNER",2,"MANAGER",3,"ACCOUNTANT",4,"OWNER").entrySet())f.db.sql("INSERT IGNORE INTO user_roles(user_id,role_id) SELECT :id,id FROM roles WHERE code=:role").param("id",e.getKey()).param("role",e.getValue()).update();
         f.db.sql("UPDATE users SET password_hash=:hash WHERE id IN(1,2,3,4)").param("hash",passwords.encode(PASSWORD)).update();
         f.db.sql("UPDATE accountant_profiles SET can_record_payment=TRUE WHERE user_id=3").update();owner=login("p03-1@test.invalid",PASSWORD,"OWNER");accountant=login("p03-3@test.invalid",PASSWORD,"ACCOUNTANT");
@@ -77,6 +79,16 @@ class Prompt17WorkflowHttpTest {
         evidence.add(Map.of("method",method,"path",path,"status",expected));return json.readTree(response.body());
     }
     String login(String email,String password,String role)throws Exception{return call("POST","/auth/login",null,Map.of("email",email,"password",password,"requestedRole",role),null,200).path("data").path("accessToken").asText();}
+    int imageSequence;
+    long uploadDepositEvidence(String auth,long deposit)throws Exception{
+        var picture=new java.awt.image.BufferedImage(8,8,java.awt.image.BufferedImage.TYPE_INT_RGB);picture.setRGB(0,0,++imageSequence);
+        var encoded=new java.io.ByteArrayOutputStream();javax.imageio.ImageIO.write(picture,"png",encoded);
+        String boundary="qaDeposit"+UUID.randomUUID();var body=new java.io.ByteArrayOutputStream();
+        body.write(("--"+boundary+"\r\nContent-Disposition: form-data; name=\"file\"; filename=\"TEST-ONLY.png\"\r\nContent-Type: image/png\r\n\r\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));body.write(encoded.toByteArray());body.write(("\r\n--"+boundary+"--\r\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        var request=HttpRequest.newBuilder(URI.create(base()+"/deposit-evidence/deposits/"+deposit)).header("Authorization","Bearer "+auth).header("Idempotency-Key",key()).header("Content-Type","multipart/form-data; boundary="+boundary).POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray())).build();
+        var response=http.send(request,HttpResponse.BodyHandlers.ofString());assertThat(response.statusCode()).as("Upload synthetic deposit evidence").isEqualTo(200);
+        return json.readTree(response.body()).path("data").path("id").asLong();
+    }
     long create(Place p,String email)throws Exception{return call("POST","/admin/contracts",owner,request(p,email,true),key(),201).path("data").path("id").asLong();}
     long tenantUser(long c){return f.db.sql("SELECT tenant_id FROM contracts WHERE id=:id").param("id",c).query(Long.class).single();}
     String status(long c){return f.db.sql("SELECT status FROM contracts WHERE id=:id").param("id",c).query(String.class).single();}
@@ -117,7 +129,7 @@ class Prompt17WorkflowHttpTest {
     @Test @Order(5) void unverifiedTransferCannotPostAndConfirmedCashIsIdempotentAndNotRentRevenue()throws Exception{
         var cash=new LinkedHashMap<String,Object>(Map.of("amount",1000,"method","BANK_TRANSFER","occurredAt",BusinessTime.now().minusSeconds(3).toString(),"reference","P17-TRANSFER-"+main,"evidence","Synthetic receipt","reason","Verified actual receipt fixture","reconciled",false));
         call("POST","/accountant/deposit-ledger/"+deposit+"/collections",accountant,cash,key(),409);assertThat(f.db.sql("SELECT balance_amount FROM tenant_deposits WHERE id=:id").param("id",deposit).query(BigDecimal.class).single()).isZero();
-        cash.put("method","CASH");String key=key();call("POST","/accountant/deposit-ledger/"+deposit+"/collections",accountant,cash,key,200);call("POST","/accountant/deposit-ledger/"+deposit+"/collections",accountant,cash,key,200);
+        cash.put("method","CASH");cash.put("reconciled",true);cash.put("evidenceIds",List.of(uploadDepositEvidence(accountant,deposit)));String key=key();call("POST","/accountant/deposit-ledger/"+deposit+"/collections",accountant,cash,key,200);call("POST","/accountant/deposit-ledger/"+deposit+"/collections",accountant,cash,key,200);
         assertThat(f.db.sql("SELECT balance_amount FROM tenant_deposits WHERE id=:id").param("id",deposit).query(BigDecimal.class).single()).isEqualByComparingTo("1000");assertThat(f.db.sql("SELECT COUNT(*) FROM deposit_transactions WHERE deposit_id=:id AND transaction_type='COLLECT'").param("id",deposit).query(Long.class).single()).isOne();
         assertThat(f.db.sql("SELECT COUNT(*) FROM payments py JOIN invoices i ON i.id=py.invoice_id WHERE i.property_id=:p").param("p",property).query(Long.class).single()).isZero();call("GET","/tenant/deposit-ledger/"+deposit,tenant,null,null,200);drain();
     }
@@ -180,12 +192,15 @@ class Prompt17WorkflowHttpTest {
     }
     @Test @Order(14) void bankTransferStaysPendingUntilAuthorizedReviewAndReplayDoesNotDoublePost()throws Exception{
         String address="bank-"+key()+"@test.invalid";long c=create(place(),address);sign(c);String auth=login(address,PASSWORD,"TENANT");long d=f.db.sql("SELECT id FROM tenant_deposits WHERE contract_id=:id").param("id",c).query(Long.class).single();
-        var proof=Map.of("bankReference","P17-BANK-"+c,"evidence","Synthetic bank evidence","amount",1);String key=key();
+        var proof=Map.of("bankReference","P17-BANK-"+c,"evidence","Synthetic bank evidence","amount",1000,"method","BANK_TRANSFER","occurredAt",BusinessTime.now().minusSeconds(2).toString(),"evidenceIds",List.of(uploadDepositEvidence(auth,d)));String key=key();
         var pending=call("POST","/tenant/deposit-ledger/"+d+"/transfer-requests",auth,proof,key,200).path("data");assertThat(pending.path("status").asText()).isEqualTo("PENDING");assertThat(pending.path("amount").decimalValue()).isEqualByComparingTo("1000");long request=pending.path("id").asLong();
         assertThat(call("POST","/tenant/deposit-ledger/"+d+"/transfer-requests",auth,proof,key,200).path("data").path("id").asLong()).isEqualTo(request);
-        assertThat(f.db.sql("SELECT balance_amount FROM tenant_deposits WHERE id=:id").param("id",d).query(BigDecimal.class).single()).isZero();call("GET","/tenant/deposit-ledger/"+d+"/transfer-requests",tenant,null,null,403);
+        assertThat(f.db.sql("SELECT balance_amount FROM tenant_deposits WHERE id=:id").param("id",d).query(BigDecimal.class).single()).isZero();
+        var inaccessible=call("GET","/tenant/deposit-ledger/"+d+"/transfer-requests",tenant,null,null,404);
+        assertThat(inaccessible.path("errorCode").asText()).isEqualTo("DEPOSIT_NOT_FOUND");
+        assertThat(inaccessible.path("data").isNull()||inaccessible.path("data").isMissingNode()).isTrue();
         try(var pool=Executors.newFixedThreadPool(2)){
-            Callable<Long> approve=()->call("POST","/accountant/deposit-ledger/"+d+"/transfer-requests/"+request+"/review",accountant,Map.of("approve",true,"reason","Reviewed synthetic bank receipt"),null,200).path("data").path("ledger_transaction_id").asLong();
+            Callable<Long> approve=()->call("POST","/accountant/deposit-ledger/"+d+"/transfer-requests/"+request+"/review",accountant,Map.of("approve",true,"reason","Reviewed synthetic bank receipt","actualAmount",1000,"confirmed",true,"version",pending.path("version").asLong()),null,200).path("data").path("ledger_transaction_id").asLong();
             var a=pool.submit(approve);var b=pool.submit(approve);assertThat(a.get(30,TimeUnit.SECONDS)).isEqualTo(b.get(30,TimeUnit.SECONDS));
         }
         assertThat(f.db.sql("SELECT balance_amount FROM tenant_deposits WHERE id=:id").param("id",d).query(BigDecimal.class).single()).isEqualByComparingTo("1000");assertThat(f.db.sql("SELECT COUNT(*) FROM deposit_transactions WHERE deposit_id=:id AND transaction_type='COLLECT'").param("id",d).query(Long.class).single()).isOne();
