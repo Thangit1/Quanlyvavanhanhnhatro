@@ -9,6 +9,7 @@ import java.util.List;
 public interface AdminMaintenanceService {
     Summary summary(AuthenticatedUser principal, Long propertyId);
     Options options(AuthenticatedUser principal);
+    Options options(AuthenticatedUser principal, Long propertyId);
     Page<RequestRow> list(AuthenticatedUser principal, Long propertyId, Long roomId,
                           String keyword, String category, String priority, String status,
                           Boolean overdue, String sort, int page, int size);

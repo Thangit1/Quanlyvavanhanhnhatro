@@ -17,12 +17,27 @@ export function useMaintenanceData(filters: MaintenanceFilters) {
       queryKey: ["admin-maintenance", filters],
       queryFn: () => api.list(filters),
     }),
-    options: useQuery({
-      queryKey: ["maintenance-options"],
-      queryFn: api.options,
-      staleTime: 60000,
-    }),
+    options: useMaintenanceOptions(filters.propertyId),
   };
+}
+export function useMaintenanceOptions(propertyId?: number) {
+  return useQuery({
+    queryKey: ["maintenance-options", propertyId],
+    queryFn: () => api.options(propertyId),
+    staleTime: 60000,
+  });
+}
+export function useMaintenanceEvidence(id: number) {
+  return useQuery({
+    queryKey: ["maintenance-evidence", id],
+    queryFn: ({ signal }) => api.attachments(id, signal),
+    enabled: id > 0,
+  });
+}
+export function useMaintenanceFile(id: number) {
+  return useMutation({
+    mutationFn: (fileId: number) => api.attachment(id, fileId),
+  });
 }
 export function useMaintenanceDetail(id: number) {
   return useQuery({
@@ -35,10 +50,21 @@ export function useMaintenanceMutations(id?: number) {
   const [creationKey] = useState(() => crypto.randomUUID());
   const qc = useQueryClient();
   const refresh = async () => {
-    await qc.invalidateQueries({ queryKey: ["admin-maintenance"] });
-    await qc.invalidateQueries({ queryKey: ["maintenance-summary"] });
-    await qc.invalidateQueries({ queryKey: ["maintenance-calendar"] });
-    if (id) await qc.invalidateQueries({ queryKey: ["maintenance-detail"] });
+    await Promise.all(
+      [
+        "admin-maintenance",
+        "maintenance-summary",
+        "maintenance-calendar",
+        "maintenance-evidence",
+        "technician-tasks",
+        "technician-task",
+        "technician-dashboard",
+        "technician-calendar",
+        "technician-emergency",
+        "technician-notifications",
+        ...(id ? ["maintenance-detail"] : []),
+      ].map((key) => qc.invalidateQueries({ queryKey: [key] })),
+    );
   };
   return {
     create: useMutation({

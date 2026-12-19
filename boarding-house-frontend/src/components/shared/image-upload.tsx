@@ -21,6 +21,7 @@ function useImageSource(value?: string) {
   const managed =
     !!value &&
     (value.startsWith("/admin/properties/") ||
+      /^\/admin\/operations\/tasks\/\d+\/attachments\/\d+$/.test(value) ||
       /^\/tenant\/contracts\/\d+\/room-images\//.test(value));
   useEffect(() => {
     if (!managed || !value) return;

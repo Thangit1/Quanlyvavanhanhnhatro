@@ -1,39 +1,25 @@
 "use client";
 import { useState } from "react";
-import { useScopedQuery } from "@/hooks/use-scoped-query";
-import { apiClient, type ApiEnvelope } from "@/services/api-client";
+import {
+  useMaintenanceEvidence,
+  useMaintenanceFile,
+} from "@/hooks/use-admin-maintenance";
 import { apiErrorMessage } from "@/lib/api-error";
 import { formatDate } from "@/lib/format";
-type Attachment = {
-  id: number;
-  attachment_type: string;
-  file_name: string;
-  file_size: number;
-  created_at: string;
-};
+import { PropertyImage, IMAGE_TYPES } from "@/components/shared/image-upload";
+import type { MaintenanceAttachment } from "@/types/admin-maintenance";
 export function MaintenanceEvidence({ taskId }: { taskId: number }) {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
-  const query = useScopedQuery({
-    queryKey: ["maintenance-evidence", taskId],
-    queryFn: async ({ signal }) =>
-      (
-        await apiClient.get<ApiEnvelope<Attachment[]>>(
-          `/admin/operations/tasks/${taskId}/attachments`,
-          { signal },
-        )
-      ).data.data,
-  });
-  async function download(file: Attachment) {
+  const query = useMaintenanceEvidence(taskId);
+  const attachment = useMaintenanceFile(taskId);
+  async function download(file: MaintenanceAttachment) {
     if (busy) return;
     setBusy(true);
     setError("");
     try {
-      const response = await apiClient.get(
-        `/admin/operations/tasks/${taskId}/attachments/${file.id}`,
-        { responseType: "blob" },
-      );
-      const url = URL.createObjectURL(response.data);
+      const blob = await attachment.mutateAsync(file.id);
+      const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
       a.download = file.file_name;
@@ -62,18 +48,26 @@ export function MaintenanceEvidence({ taskId }: { taskId: number }) {
       ) : (
         <div className="mt-3 space-y-2">
           {query.data?.map((file) => (
-            <button
-              key={file.id}
-              disabled={busy}
-              onClick={() => void download(file)}
-              className="block w-full rounded-xl border p-3 text-left text-sm text-link disabled:opacity-50"
-            >
-              {file.file_name} · {file.attachment_type}
-              <span className="mt-1 block text-xs text-muted-foreground">
-                {formatDate(file.created_at, true)} ·{" "}
-                {Math.ceil(file.file_size / 1024)} KB
-              </span>
-            </button>
+            <div key={file.id} className="space-y-2">
+              {IMAGE_TYPES.includes(file.mime_type) && (
+                <PropertyImage
+                  src={`/admin/operations/tasks/${taskId}/attachments/${file.id}`}
+                  alt={`Minh chứng: ${file.file_name}`}
+                  className="h-48 w-full"
+                />
+              )}
+              <button
+                disabled={busy}
+                onClick={() => void download(file)}
+                className="block w-full rounded-xl border p-3 text-left text-sm text-link disabled:opacity-50"
+              >
+                {file.file_name} · {file.attachment_type}
+                <span className="mt-1 block text-xs text-muted-foreground">
+                  {formatDate(file.created_at, true)} ·{" "}
+                  {Math.ceil(file.file_size / 1024)} KB
+                </span>
+              </button>
+            </div>
           ))}
           {!query.data?.length && (
             <p className="text-sm text-muted-foreground">

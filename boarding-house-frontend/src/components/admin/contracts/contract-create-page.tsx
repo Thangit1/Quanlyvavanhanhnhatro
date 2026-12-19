@@ -19,7 +19,8 @@ import { AdminShell } from "@/components/admin/admin-shell";
 import { Button } from "@/components/ui/button";
 import { ErrorState, PageLoading } from "@/components/shared/dashboard-ui";
 import { apiErrorMessage, contractCreationLoadError } from "@/lib/api-error";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, roomStatusOptionLabel } from "@/lib/format";
+import { RoomSelect } from "@/components/ui/room-select";
 import {
   directContractService,
   type DirectDraft,
@@ -486,10 +487,15 @@ function ContractForm({
                     </select>
                   </Field>
                   <Field title="Phòng thuê *">
-                    <select
+                    <RoomSelect
                       required
                       disabled={!propertyId || !!draftId || options.isFetching}
-                      className={input}
+                      className={`${input} min-w-0 max-w-full`}
+                      title={
+                        room
+                          ? `${room.code} · ${roomStatusOptionLabel(room.status)}`
+                          : "Chọn phòng"
+                      }
                       value={roomId || ""}
                       onChange={(e) => {
                         const id = Number(e.target.value);
@@ -513,10 +519,11 @@ function ContractForm({
                         >
                           {r.code} · {r.floor_name || "Chưa ghi tầng"} ·{" "}
                           {r.area ?? "—"} m² · {formatCurrency(r.monthly_rent)}{" "}
-                          · {r.capacity} người · {r.status}
+                          · {r.capacity} người ·{" "}
+                          {roomStatusOptionLabel(r.status)}
                         </option>
                       ))}
-                    </select>
+                    </RoomSelect>
                   </Field>
                   <p className="text-xs text-muted-foreground">
                     Hệ thống kiểm tra lại lịch thuê, giữ phòng, bảo trì và tình

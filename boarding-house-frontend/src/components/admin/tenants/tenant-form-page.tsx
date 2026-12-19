@@ -17,6 +17,8 @@ import { adminTenantService } from "@/services/admin-tenant.service";
 import type { TenantRow } from "@/types/admin-tenant";
 import { apiErrorMessage } from "@/lib/api-error";
 import { validateVietnamPhone } from "@/lib/phone-validation";
+import { roomStatusOptionLabel } from "@/lib/format";
+import { RoomSelect } from "@/components/ui/room-select";
 
 type FormValues = {
   fullName: string;
@@ -153,6 +155,7 @@ export function TenantFormPage({ tenantId }: { tenantId?: number }) {
     () => options.data?.rooms.filter((r) => r.propertyId === propertyId) ?? [],
     [options.data?.rooms, propertyId],
   );
+  const selectedRoom = rooms.find((r) => r.id === Number(valuesPreview.roomId));
   if ((editing && detail.isLoading) || options.isLoading)
     return <PageLoading />;
   const next = async () => {
@@ -499,10 +502,15 @@ export function TenantFormPage({ tenantId }: { tenantId?: number }) {
                     </select>
                   </Field>
                   <Field label="Phòng">
-                    <select
+                    <RoomSelect
                       {...register("roomId")}
                       disabled={residenceRole === "REPRESENTATIVE"}
-                      className={inputClass}
+                      className={`${inputClass} min-w-0 max-w-full`}
+                      title={
+                        selectedRoom
+                          ? `${selectedRoom.code} · ${roomStatusOptionLabel(selectedRoom.status)}`
+                          : "Chưa gán phòng"
+                      }
                     >
                       <option value="">Chưa gán phòng</option>
                       {rooms
@@ -511,10 +519,10 @@ export function TenantFormPage({ tenantId }: { tenantId?: number }) {
                         )
                         .map((r) => (
                           <option key={r.id} value={r.id}>
-                            Phòng {r.code} · {r.status}
+                            Phòng {r.code} · {roomStatusOptionLabel(r.status)}
                           </option>
                         ))}
-                    </select>
+                    </RoomSelect>
                     {residenceRole === "REPRESENTATIVE" && (
                       <p className="mt-2 text-xs text-muted-foreground">
                         Tạo hồ sơ trước, sau đó giữ chỗ, lập hợp đồng và nhận

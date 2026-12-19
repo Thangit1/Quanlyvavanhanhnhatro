@@ -18,6 +18,8 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class AdminMaintenanceRepository {
+    public static final List<String> ASSIGNABLE_STATUSES = List.of(
+            "SUBMITTED","RECEIVED","NEW","TRIAGED","REOPENED","ASSIGNED","SCHEDULED","DECLINED");
     private final JdbcClient jdbc;
     public void requireExport(com.thangit.boardinghouse.security.AuthenticatedUser p,Long property){new com.thangit.boardinghouse.security.PropertyAuthorization(jdbc,new com.thangit.boardinghouse.security.SecurityAudit(jdbc)).requireExport(p,property);}
 
@@ -40,11 +42,11 @@ public class AdminMaintenanceRepository {
     public Summary summary(long userId, RoleCode role, Long propertyId) {
         String sql = """
                 SELECT COUNT(CASE WHEN m.status NOT IN ('RESOLVED','REJECTED','CANCELLED') THEN 1 END) open_count,
-                  COUNT(CASE WHEN m.status='NEW' THEN 1 END) new_count,
-                  COUNT(CASE WHEN m.priority='URGENT' AND m.status NOT IN ('RESOLVED','CANCELLED') THEN 1 END) urgent_count,
+                  COUNT(CASE WHEN m.status IN ('SUBMITTED','NEW') THEN 1 END) new_count,
+                  COUNT(CASE WHEN m.priority='URGENT' AND m.status NOT IN ('RESOLVED','REJECTED','CANCELLED') THEN 1 END) urgent_count,
                   COUNT(CASE WHEN m.assigned_to IS NULL AND m.status NOT IN ('RESOLVED','REJECTED','CANCELLED') THEN 1 END) unassigned_count,
                   COUNT(CASE WHEN m.status='IN_PROGRESS' THEN 1 END) progress_count,
-                  COUNT(CASE WHEN m.sla_due_at<NOW() AND m.status NOT IN ('RESOLVED','CANCELLED') THEN 1 END) overdue_count,
+                  COUNT(CASE WHEN m.sla_due_at<NOW() AND m.status NOT IN ('RESOLVED','REJECTED','CANCELLED') THEN 1 END) overdue_count,
                   COUNT(CASE WHEN m.status IN ('COMPLETED','INSPECTION_PENDING') THEN 1 END) inspection_count,
                   COALESCE(SUM(CASE WHEN m.resolved_at>=DATE_FORMAT(CURDATE(),'%%Y-%%m-01') THEN m.actual_cost ELSE 0 END),0) monthly_cost,
                   COALESCE(AVG(CASE WHEN m.resolved_at IS NOT NULL THEN TIMESTAMPDIFF(MINUTE,m.created_at,m.resolved_at)/60 END),0) average_hours,
@@ -66,8 +68,8 @@ public class AdminMaintenanceRepository {
                 " AND (:propertyId IS NULL OR m.property_id=:propertyId) AND (:roomId IS NULL OR m.room_id=:roomId)" +
                 " AND (:keyword IS NULL OR m.code LIKE :search OR m.title LIKE :search OR m.description LIKE :search OR r.code LIKE :search OR p.name LIKE :search OR reporter.full_name LIKE :search OR assignee.full_name LIKE :search)" +
                 " AND (:category IS NULL OR m.issue_type=:category) AND (:priority IS NULL OR m.priority=:priority)" +
-                " AND (:status IS NULL OR (:status='UNASSIGNED' AND m.assigned_to IS NULL AND m.status NOT IN ('RESOLVED','REJECTED','CANCELLED')) OR m.status=:status) AND (:overdue IS NULL OR :overdue=FALSE OR (m.sla_due_at<NOW() AND m.status NOT IN ('RESOLVED','CANCELLED')))";
-        String from = " FROM maintenance_requests m JOIN properties p ON p.id=m.property_id LEFT JOIN rooms r ON r.id=m.room_id LEFT JOIN users reporter ON reporter.id=COALESCE(m.reporter_id,m.tenant_id) LEFT JOIN users assignee ON assignee.id=m.assigned_to LEFT JOIN maintenance_schedules sch ON sch.id=(SELECT MAX(s2.id) FROM maintenance_schedules s2 WHERE s2.maintenance_request_id=m.id AND s2.status='ACTIVE') ";
+                " AND (:status IS NULL OR (:status='PENDING_INTAKE' AND m.status IN ('SUBMITTED','NEW')) OR (:status='UNASSIGNED' AND m.assigned_to IS NULL AND m.status NOT IN ('RESOLVED','REJECTED','CANCELLED')) OR m.status=:status) AND (:overdue IS NULL OR :overdue=FALSE OR (m.sla_due_at<NOW() AND m.status NOT IN ('RESOLVED','REJECTED','CANCELLED')))";
+        String from = " FROM maintenance_requests m JOIN properties p ON p.id=m.property_id LEFT JOIN rooms r ON r.id=m.room_id LEFT JOIN users reporter ON reporter.id=COALESCE(m.reporter_id,m.tenant_id,m.created_by) LEFT JOIN users assignee ON assignee.id=m.assigned_to LEFT JOIN maintenance_schedules sch ON sch.id=(SELECT MAX(s2.id) FROM maintenance_schedules s2 WHERE s2.maintenance_request_id=m.id AND s2.status='ACTIVE') ";
         String order = switch (sort == null ? "newest" : sort) {
             case "oldest" -> "m.created_at ASC";
             case "priority" -> "FIELD(m.priority,'URGENT','HIGH','MEDIUM','LOW'),m.created_at DESC";
@@ -78,7 +80,7 @@ public class AdminMaintenanceRepository {
         };
         var count = bind(jdbc.sql("SELECT COUNT(*)" + from + where), userId, propertyId, roomId, keyword, category, priority, status, overdue)
                 .query(Long.class).single();
-        String select = "SELECT m.*,p.name property_name,r.code room_code,reporter.full_name reporter_name,reporter.phone reporter_phone,assignee.full_name assignee_name,sch.scheduled_start ";
+        String select = "SELECT m.*,p.name property_name,r.code room_code,reporter.full_name reporter_name,reporter.phone reporter_phone,reporter.id resolved_reporter_id,assignee.full_name assignee_name,sch.scheduled_start ";
         List<RequestRow> rows = bind(jdbc.sql(select + from + where + " ORDER BY " + order + " LIMIT :limit OFFSET :offset"), userId, propertyId, roomId, keyword, category, priority, status, overdue)
                 .param("limit", size).param("offset", page * size).query(this::row).list();
         return new Page<>(rows, count, (int) Math.ceil(count / (double) size), page, size);
@@ -95,7 +97,7 @@ public class AdminMaintenanceRepository {
     }
 
     public Optional<Map<String, Object>> request(long id, boolean lock) {
-        return jdbc.sql("SELECT m.*,p.name property_name,r.code room_code,reporter.full_name reporter_name,reporter.phone reporter_phone,assignee.full_name assignee_name,ra.name asset_name FROM maintenance_requests m JOIN properties p ON p.id=m.property_id LEFT JOIN rooms r ON r.id=m.room_id LEFT JOIN users reporter ON reporter.id=COALESCE(m.reporter_id,m.tenant_id) LEFT JOIN users assignee ON assignee.id=m.assigned_to LEFT JOIN room_assets ra ON ra.id=m.asset_id WHERE m.id=:id" + (lock ? " FOR UPDATE" : ""))
+        return jdbc.sql("SELECT m.*,p.name property_name,r.code room_code,reporter.full_name reporter_name,reporter.phone reporter_phone,reporter.id resolved_reporter_id,assignee.full_name assignee_name,ra.name asset_name FROM maintenance_requests m JOIN properties p ON p.id=m.property_id LEFT JOIN rooms r ON r.id=m.room_id LEFT JOIN users reporter ON reporter.id=COALESCE(m.reporter_id,m.tenant_id,m.created_by) LEFT JOIN users assignee ON assignee.id=m.assigned_to LEFT JOIN room_assets ra ON ra.id=m.asset_id WHERE m.id=:id" + (lock ? " FOR UPDATE" : ""))
                 .param("id", id).query(AdminMaintenanceRepository::map).optional();
     }
 
@@ -130,11 +132,13 @@ public class AdminMaintenanceRepository {
     }
 
     public int assign(long id, long technician, long actor, String note, long version) {
-        jdbc.sql("UPDATE maintenance_assignments SET unassigned_at=NOW() WHERE maintenance_request_id=:id AND assignment_role='PRIMARY' AND unassigned_at IS NULL").param("id", id).update();
-        int changed = jdbc.sql("UPDATE maintenance_requests SET assigned_to=:technician,status='ASSIGNED',version=version+1 WHERE id=:id AND version=:version AND status IN ('SUBMITTED','RECEIVED','NEW','TRIAGED','REOPENED','ASSIGNED')")
-                .param("technician", technician).param("id", id).param("version", version).update();
-        if (changed > 0) jdbc.sql("INSERT INTO maintenance_assignments(maintenance_request_id,user_id,assignment_role,assigned_by,note) VALUES(:id,:technician,'PRIMARY',:actor,:note)")
+        int changed = jdbc.sql("UPDATE maintenance_requests SET assigned_to=:technician,status='ASSIGNED',accepted_at=NULL,declined_at=NULL,decline_reason=NULL,traveling_at=NULL,checked_in_at=NULL,check_in_note=NULL,work_started_at=NULL,version=version+1 WHERE id=:id AND version=:version AND status IN (:states)")
+                .param("technician", technician).param("id", id).param("version", version).param("states",ASSIGNABLE_STATUSES).update();
+        if (changed > 0) {
+            jdbc.sql("UPDATE maintenance_assignments SET unassigned_at=NOW() WHERE maintenance_request_id=:id AND assignment_role='PRIMARY' AND unassigned_at IS NULL").param("id", id).update();
+            jdbc.sql("INSERT INTO maintenance_assignments(maintenance_request_id,user_id,assignment_role,assigned_by,note) VALUES(:id,:technician,'PRIMARY',:actor,:note)")
                 .param("id", id).param("technician", technician).param("actor", actor).param("note", blank(note)).update();
+        }
         return changed;
     }
 
@@ -245,8 +249,12 @@ public class AdminMaintenanceRepository {
     public List<Option> assets(long userId, RoleCode role) { return options("SELECT a.id,a.name,a.room_id parent_id,a.condition_status detail FROM room_assets a JOIN rooms r ON r.id=a.room_id JOIN properties p ON p.id=r.property_id WHERE " + scope(role, "p").replace("m.assigned_to=:userId", "FALSE") + " ORDER BY a.name", userId); }
     public List<Option> technicians() { return jdbc.sql("SELECT DISTINCT u.id,u.full_name name,NULL parent_id,u.phone detail FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN roles ro ON ro.id=ur.role_id WHERE ro.code='TECHNICIAN' AND u.status='ACTIVE' ORDER BY u.full_name").query(this::option).list(); }
     public boolean isActiveTechnician(long id) { return jdbc.sql("SELECT COUNT(*) FROM users u JOIN user_roles ur ON ur.user_id=u.id JOIN roles r ON r.id=ur.role_id WHERE u.id=:id AND u.status='ACTIVE' AND r.code='TECHNICIAN'").param("id",id).query(Long.class).single()>0; }
-    public boolean technicianAt(long id,long property) { return jdbc.sql("SELECT COUNT(*) FROM users u JOIN technician_property_assignments t ON t.technician_id=u.id JOIN user_roles ur ON ur.user_id=u.id JOIN roles ro ON ro.id=ur.role_id WHERE u.id=:id AND u.status='ACTIVE' AND ro.code='TECHNICIAN' AND t.property_id=:property AND t.revoked_at IS NULL").param("id",id).param("property",property).query(Long.class).single()>0; }
-    public List<Option> technicians(long user,RoleCode role) { return options("SELECT DISTINCT u.id,u.full_name name,NULL parent_id,NULL detail FROM users u JOIN technician_property_assignments t ON t.technician_id=u.id JOIN properties p ON p.id=t.property_id JOIN user_roles ur ON ur.user_id=u.id JOIN roles ro ON ro.id=ur.role_id WHERE ro.code='TECHNICIAN' AND u.status='ACTIVE' AND t.revoked_at IS NULL AND "+scope(role,"p")+" ORDER BY u.full_name",user); }
+    public boolean technicianAt(long id,long property) { return jdbc.sql("SELECT COUNT(*) FROM users u JOIN technician_property_assignments t ON t.technician_id=u.id JOIN user_roles ur ON ur.user_id=u.id JOIN roles ro ON ro.id=ur.role_id WHERE u.id=:id AND u.status='ACTIVE' AND ro.code='TECHNICIAN' AND t.property_id=:property AND t.revoked_at IS NULL AND t.can_update=TRUE").param("id",id).param("property",property).query(Long.class).single()>0; }
+    public List<Option> technicians(long user,RoleCode role) { return technicians(user,role,null); }
+    public List<Option> technicians(long user,RoleCode role,Long propertyId) {
+        return jdbc.sql("SELECT DISTINCT u.id,u.full_name name,NULL parent_id,NULL detail FROM users u JOIN technician_property_assignments t ON t.technician_id=u.id JOIN properties p ON p.id=t.property_id JOIN user_roles ur ON ur.user_id=u.id JOIN roles ro ON ro.id=ur.role_id WHERE ro.code='TECHNICIAN' AND u.status='ACTIVE' AND t.revoked_at IS NULL AND t.can_update=TRUE AND (:propertyId IS NULL OR t.property_id=:propertyId) AND "+scope(role,"p")+" ORDER BY u.full_name")
+                .param("userId",user).param("propertyId",propertyId).query(this::option).list();
+    }
     public boolean finance(long user,RoleCode role,long property,boolean write) { return role==RoleCode.OWNER || role==RoleCode.ACCOUNTANT&&!write || role==RoleCode.MANAGER&&jdbc.sql("SELECT COUNT(*) FROM manager_property_capabilities WHERE manager_id=:user AND property_id=:property AND capability=:capability").param("user",user).param("property",property).param("capability",write?"FINANCE_WRITE":"FINANCE_READ").query(Long.class).single()>0; }
     public void validateLocation(long property,Long room,Long asset,Long reporter) {
         if(room!=null&&jdbc.sql("SELECT COUNT(*) FROM rooms WHERE id=:room AND property_id=:property").param("room",room).param("property",property).query(Long.class).single()!=1 || asset!=null&&jdbc.sql("SELECT COUNT(*) FROM room_assets WHERE id=:asset AND room_id=:room AND lifecycle_status NOT IN ('RETIRED','DISPOSED')").param("asset",asset).param("room",room).query(Long.class).single()!=1 || reporter!=null&&jdbc.sql("SELECT COUNT(*) FROM tenant_residences tr JOIN tenant_profiles tp ON tp.id=tr.tenant_profile_id WHERE tp.user_id=:reporter AND tr.property_id=:property AND tr.room_id=:room AND tr.status='ACTIVE'").param("reporter",reporter).param("property",property).param("room",room).query(Long.class).single()==0) throw new com.thangit.boardinghouse.common.exception.AuthException(org.springframework.http.HttpStatus.BAD_REQUEST,"MAINTENANCE_LOCATION_INVALID","Phòng, tài sản hoặc người thuê không thuộc địa điểm đã chọn.");
@@ -272,7 +280,7 @@ public class AdminMaintenanceRepository {
 
     private RequestRow row(ResultSet r, int n) throws SQLException {
         LocalDateTime sla=dt(r,"sla_due_at"); String status=r.getString("status");
-        return new RequestRow(r.getLong("id"),r.getString("code"),r.getString("title"),r.getString("issue_type"),r.getString("priority"),status,r.getBoolean("safety_risk"),new Option(r.getLong("property_id"),r.getString("property_name"),null,null),r.getObject("room_id")==null?null:new Option(r.getLong("room_id"),r.getString("room_code"),r.getLong("property_id"),null),r.getObject("reporter_id")==null&&r.getObject("tenant_id")==null?null:new Option(r.getLong("reporter_id")>0?r.getLong("reporter_id"):r.getLong("tenant_id"),r.getString("reporter_name"),null,r.getString("reporter_phone")),r.getObject("assigned_to")==null?null:new Option(r.getLong("assigned_to"),r.getString("assignee_name"),null,null),dt(r,"created_at"),dt(r,"scheduled_start"),sla,Math.max(0,java.time.Duration.between(dt(r,"created_at"),com.thangit.boardinghouse.service.BusinessTime.now()).toHours()),sla!=null&&sla.isBefore(com.thangit.boardinghouse.service.BusinessTime.now())&&!List.of("RESOLVED","CANCELLED").contains(status),money(r,"estimated_cost"),money(r,"actual_cost"),r.getInt("progress_percent"),r.getLong("version"));
+        return new RequestRow(r.getLong("id"),r.getString("code"),r.getString("title"),r.getString("issue_type"),r.getString("priority"),status,r.getBoolean("safety_risk"),new Option(r.getLong("property_id"),r.getString("property_name"),null,null),r.getObject("room_id")==null?null:new Option(r.getLong("room_id"),r.getString("room_code"),r.getLong("property_id"),null),r.getObject("resolved_reporter_id")==null?null:new Option(r.getLong("resolved_reporter_id"),r.getString("reporter_name"),null,r.getString("reporter_phone")),r.getObject("assigned_to")==null?null:new Option(r.getLong("assigned_to"),r.getString("assignee_name"),null,null),dt(r,"created_at"),dt(r,"scheduled_start"),sla,Math.max(0,java.time.Duration.between(dt(r,"created_at"),com.thangit.boardinghouse.service.BusinessTime.now()).toHours()),sla!=null&&sla.isBefore(com.thangit.boardinghouse.service.BusinessTime.now())&&!List.of("RESOLVED","REJECTED","CANCELLED").contains(status),money(r,"estimated_cost"),money(r,"actual_cost"),r.getInt("progress_percent"),r.getLong("version"));
     }
     private Option option(ResultSet r, int n) throws SQLException {
         Number parentId = (Number) r.getObject("parent_id");

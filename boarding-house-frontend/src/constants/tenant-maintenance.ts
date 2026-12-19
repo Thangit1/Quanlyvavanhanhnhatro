@@ -40,7 +40,7 @@ export const categories = [
   ["OTHER", "Khác", "Vấn đề chưa thuộc nhóm trên", Wrench],
 ] as const;
 export const statusLabels: Record<string, string> = {
-  SUBMITTED: "Đã gửi",
+  SUBMITTED: "Chờ tiếp nhận",
   RECEIVED: "Đã tiếp nhận",
   NEW: "Đã gửi",
   TRIAGED: "Đã tiếp nhận",

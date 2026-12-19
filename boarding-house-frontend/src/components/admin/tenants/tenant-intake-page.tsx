@@ -7,6 +7,8 @@ import { ErrorState } from "@/components/shared/dashboard-ui";
 import { useAdminTenants } from "@/hooks/use-admin-tenants";
 import { useManagementProperty } from "@/providers/management-scope";
 import type { TenantRow } from "@/types/admin-tenant";
+import { roomStatusOptionLabel } from "@/lib/format";
+import { RoomSelect } from "@/components/ui/room-select";
 
 export function TenantIntakePage() {
   const [step, setStep] = useState(0);
@@ -18,6 +20,7 @@ export function TenantIntakePage() {
     keyword: keyword.trim() || undefined,
     size: 10,
   });
+  const selectedRoom = query.data?.rooms.find((r) => r.id === roomId);
   return (
     <AdminShell
       title="Tiếp nhận khách thuê"
@@ -95,8 +98,13 @@ export function TenantIntakePage() {
               </label>
               <label className="block text-sm">
                 Phòng
-                <select
-                  className={input}
+                <RoomSelect
+                  className={`${input} min-w-0 max-w-full`}
+                  title={
+                    selectedRoom
+                      ? `${selectedRoom.code} · ${roomStatusOptionLabel(selectedRoom.status)}`
+                      : "Chọn phòng"
+                  }
                   value={roomId ?? ""}
                   onChange={(e) => setRoom(Number(e.target.value) || undefined)}
                 >
@@ -105,10 +113,11 @@ export function TenantIntakePage() {
                     .filter((r) => r.propertyId === propertyId)
                     .map((r) => (
                       <option key={r.id} value={r.id}>
-                        {r.code} · {r.status} · {r.capacity} người
+                        {r.code} · {roomStatusOptionLabel(r.status)} ·{" "}
+                        {r.capacity} người
                       </option>
                     ))}
-                </select>
+                </RoomSelect>
               </label>
               <p className="text-sm text-muted-foreground">
                 Khả năng tiếp nhận theo ngày thuê được kiểm tra lại trên backend

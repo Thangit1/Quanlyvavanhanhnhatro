@@ -35,8 +35,9 @@ public class AdminMaintenanceController {
     }
 
     @GetMapping("/options")
-    public ApiResponse<Options> options(@AuthenticationPrincipal AuthenticatedUser p) {
-        return ApiResponse.success("Lấy dữ liệu bảo trì thành công.", service.options(p));
+    public ApiResponse<Options> options(@AuthenticationPrincipal AuthenticatedUser p,
+                                       @RequestParam(required=false) Long propertyId) {
+        return ApiResponse.success("Lấy dữ liệu bảo trì thành công.", service.options(p,propertyId));
     }
 
     @GetMapping

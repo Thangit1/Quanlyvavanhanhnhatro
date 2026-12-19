@@ -38,6 +38,13 @@ export function useTaskMutations(id: number) {
       qc.invalidateQueries({ queryKey: ["technician-tasks"] }),
       qc.invalidateQueries({ queryKey: ["technician-dashboard"] }),
       qc.invalidateQueries({ queryKey: ["technician-emergency"] }),
+      qc.invalidateQueries({ queryKey: ["technician-calendar"] }),
+      qc.invalidateQueries({ queryKey: ["technician-notifications"] }),
+      qc.invalidateQueries({ queryKey: ["admin-maintenance"] }),
+      qc.invalidateQueries({ queryKey: ["maintenance-detail"] }),
+      qc.invalidateQueries({ queryKey: ["maintenance-summary"] }),
+      qc.invalidateQueries({ queryKey: ["maintenance-calendar"] }),
+      qc.invalidateQueries({ queryKey: ["maintenance-evidence"] }),
     ]);
   };
   return {

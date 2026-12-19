@@ -104,3 +104,18 @@ const labels: Record<string, string> = {
 export function statusLabel(value: string | null | undefined) {
   return value ? (labels[value] ?? value) : "—";
 }
+
+const roomOptionLabels: Record<string, string> = {
+  OCCUPIED: "Đang có người thuê",
+  MAINTENANCE: "Đang bảo trì",
+  RESERVED: "Đã giữ phòng",
+};
+
+/** Keep API status codes visible alongside room-specific Vietnamese labels. */
+export function roomStatusOptionLabel(value: string | null | undefined) {
+  if (!value) return "—";
+  const translation = Object.hasOwn(roomOptionLabels, value)
+    ? roomOptionLabels[value]
+    : statusLabel(value);
+  return translation === value ? value : `${value} (${translation})`;
+}

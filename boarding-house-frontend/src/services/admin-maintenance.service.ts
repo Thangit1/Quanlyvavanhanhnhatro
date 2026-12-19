@@ -1,6 +1,7 @@
 import { apiClient, type ApiEnvelope } from "@/services/api-client";
 import type {
   MaintenanceCalendarItem,
+  MaintenanceAttachment,
   MaintenanceDetail,
   MaintenanceFilters,
   MaintenanceMaterial,
@@ -14,15 +15,32 @@ import type {
 } from "@/types/admin-maintenance";
 const base = "/admin/maintenance";
 export const adminMaintenanceService = {
+  attachments: async (id: number, signal?: AbortSignal) =>
+    (
+      await apiClient.get<ApiEnvelope<MaintenanceAttachment[]>>(
+        `/admin/operations/tasks/${id}/attachments`,
+        { signal },
+      )
+    ).data.data,
+  attachment: async (id: number, fileId: number) =>
+    (
+      await apiClient.get<Blob>(
+        `/admin/operations/tasks/${id}/attachments/${fileId}`,
+        { responseType: "blob" },
+      )
+    ).data,
   summary: async (params: { propertyId?: number }) =>
     (
       await apiClient.get<ApiEnvelope<MaintenanceSummary>>(`${base}/summary`, {
         params,
       })
     ).data.data,
-  options: async () =>
-    (await apiClient.get<ApiEnvelope<MaintenanceOptions>>(`${base}/options`))
-      .data.data,
+  options: async (propertyId?: number) =>
+    (
+      await apiClient.get<ApiEnvelope<MaintenanceOptions>>(`${base}/options`, {
+        params: { propertyId },
+      })
+    ).data.data,
   list: async (params: MaintenanceFilters) =>
     (
       await apiClient.get<ApiEnvelope<MaintenancePage<MaintenanceRow>>>(base, {

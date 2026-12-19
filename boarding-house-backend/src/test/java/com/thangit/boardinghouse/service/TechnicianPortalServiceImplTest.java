@@ -59,4 +59,14 @@ class TechnicianPortalServiceImplTest {
         assertTrue(permissions.canComplete());
         assertFalse(permissions.canAccept());
     }
+
+    @Test void scheduledWorkMustBeAcceptedBeforeItCanStart(){
+        assertTrue(TechnicianPortalRepository.permissions("SCHEDULED",false).canAccept());
+        assertFalse(TechnicianPortalRepository.permissions("SCHEDULED",false).canStart());
+        assertFalse(TechnicianPortalRepository.permissions("SCHEDULED",true).canAccept());
+        assertTrue(TechnicianPortalRepository.permissions("SCHEDULED",true).canStart());
+        when(repository.taskData(25L,9L,true)).thenReturn(Optional.of(new HashMap<>(Map.of("id",9L,"property_id",1L,"status","SCHEDULED","version",3L))));
+        assertEquals("TASK_ACCEPTANCE_REQUIRED",assertThrows(AuthException.class,()->service.start(technician,9,new Versioned(3))).code());
+        assertEquals("TASK_ACCEPTANCE_REQUIRED",assertThrows(AuthException.class,()->service.checkIn(technician,9,new CheckIn(3,null,null,null,"Arrived"))).code());
+    }
 }

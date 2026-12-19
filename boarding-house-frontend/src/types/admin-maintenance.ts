@@ -25,6 +25,14 @@ export type MaintenanceOptions = {
   assets: MaintenanceOption[];
   technicians: MaintenanceOption[];
 };
+export type MaintenanceAttachment = {
+  id: number;
+  attachment_type: string;
+  file_name: string;
+  file_size: number;
+  mime_type: string;
+  created_at: string;
+};
 export type MaintenanceRow = {
   id: number;
   requestCode: string;
@@ -207,10 +215,19 @@ export type MaintenanceReport = {
   topCategories: MaintenanceOption[];
 };
 export const maintenanceStatuses: Record<string, string> = {
-  NEW: "Mới tiếp nhận",
-  TRIAGED: "Đã phân loại",
+  PENDING_INTAKE: "Chờ tiếp nhận",
+  SUBMITTED: "Chờ tiếp nhận",
+  NEW: "Chờ tiếp nhận",
+  RECEIVED: "Đã tiếp nhận",
+  NEED_MORE_INFORMATION: "Chờ bổ sung thông tin",
+  TRIAGED: "Đã tiếp nhận và phân loại",
   ASSIGNED: "Đã phân công",
   SCHEDULED: "Đã lên lịch",
+  ACCEPTED: "Kỹ thuật đã nhận việc",
+  DECLINED: "Kỹ thuật từ chối nhận",
+  TRAVELING: "Đang di chuyển",
+  ARRIVED: "Đã có mặt",
+  PAUSED: "Tạm dừng xử lý",
   IN_PROGRESS: "Đang xử lý",
   WAITING_TENANT: "Chờ khách thuê",
   WAITING_APPROVAL: "Chờ phê duyệt",

@@ -18,6 +18,12 @@ import {
   XCircle,
 } from "lucide-react";
 import { MaintenanceEvidence } from "./maintenance-evidence";
+import { MaintenanceAssignment } from "./maintenance-assignment";
+import { maintenanceScheduleDefaults } from "@/lib/maintenance-workflow";
+import {
+  maintenanceCategories,
+  type MaintenanceRow,
+} from "@/types/admin-maintenance";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { PageLoading } from "@/components/shared/dashboard-ui";
 import {
@@ -26,7 +32,7 @@ import {
   categoryLabel,
 } from "./maintenance-shared";
 import {
-  useMaintenanceData,
+  useMaintenanceOptions,
   useMaintenanceDetail,
   useMaintenanceMutations,
 } from "@/hooks/use-admin-maintenance";
@@ -35,7 +41,7 @@ import { formatCurrency, formatDate } from "@/lib/format";
 export function MaintenanceDetailPage({ id }: { id: number }) {
   const query = useMaintenanceDetail(id);
   const mutations = useMaintenanceMutations(id);
-  const { options } = useMaintenanceData({ page: 0, size: 10 });
+  const options = useMaintenanceOptions(query.data?.request.property.id);
   const [action, setAction] = useState("");
   const [error, setError] = useState("");
   if (query.isLoading) return <PageLoading />;
@@ -87,15 +93,19 @@ export function MaintenanceDetailPage({ id }: { id: number }) {
             {d.permissions.canTriage && (
               <Action
                 icon={ClipboardCheck}
-                label="Phân loại"
+                label="Tiếp nhận và phân loại"
                 onClick={() => setAction("triage")}
               />
             )}{" "}
             {d.permissions.canAssign && (
               <Action
                 icon={HardHat}
-                label="Phân công"
-                onClick={() => setAction("assign")}
+                label={r.assignee ? "Phân công lại" : "Phân công"}
+                onClick={() =>
+                  document
+                    .getElementById("maintenance-assignment")
+                    ?.scrollIntoView({ behavior: "smooth", block: "center" })
+                }
               />
             )}{" "}
             {d.permissions.canSchedule && (
@@ -142,21 +152,27 @@ export function MaintenanceDetailPage({ id }: { id: number }) {
             <Card title="Tổng quan">
               <dl className="grid gap-4 sm:grid-cols-2">
                 <Info label="Mã yêu cầu" value={r.requestCode} />
+                <Info label="Tên sự cố" value={r.title} />
                 <Info label="Loại sự cố" value={categoryLabel(r.category)} />
                 <Info label="Khu trọ" value={r.property.name} />
                 <Info
                   label="Phòng / khu vực"
                   value={r.room?.name ?? "Khu vực chung"}
                 />
-                <Info label="Người báo" value={r.reporter?.name ?? "Quản lý"} />
+                <Info
+                  label="Người gửi yêu cầu"
+                  value={r.reporter?.name ?? "Chưa ghi nhận người gửi"}
+                />
                 <Info
                   label="Người phụ trách"
                   value={r.assignee?.name ?? "Chưa phân công"}
                 />
-                <Info label="Tạo lúc" value={formatDate(r.createdAt)} />
+                <Info label="Tạo lúc" value={formatDate(r.createdAt, true)} />
                 <Info
                   label="Hạn SLA"
-                  value={r.slaDueAt ? formatDate(r.slaDueAt) : "Chưa thiết lập"}
+                  value={
+                    r.slaDueAt ? formatDate(r.slaDueAt, true) : "Chưa thiết lập"
+                  }
                 />
               </dl>
               <div className="mt-5 rounded-xl bg-muted p-4">
@@ -173,6 +189,16 @@ export function MaintenanceDetailPage({ id }: { id: number }) {
                 </div>
               )}
             </Card>
+            {d.permissions.canAssign && (
+              <MaintenanceAssignment
+                request={r}
+                technicians={options.data?.technicians ?? []}
+                loading={options.isLoading}
+                failed={options.isError}
+                retry={() => void options.refetch()}
+                submit={(payload) => mutations.assign.mutateAsync(payload)}
+              />
+            )}
             <Card title="Tiến độ và nhật ký">
               {!d.workLogs.length ? (
                 <Empty text="Chưa có nhật ký xử lý." />
@@ -236,6 +262,19 @@ export function MaintenanceDetailPage({ id }: { id: number }) {
                   <p className="mt-1 text-xs text-secondary-foreground">
                     Trách nhiệm: {x.responsibility} · {x.approvalStatus}
                   </p>
+                  <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+                    <div>Nhân công: {formatCurrency(x.laborCost)}</div>
+                    <div>Vật tư: {formatCurrency(x.materialCost)}</div>
+                    <div>
+                      Dịch vụ ngoài: {formatCurrency(x.externalServiceCost)}
+                    </div>
+                    <div>Chi phí khác: {formatCurrency(x.otherCost)}</div>
+                  </dl>
+                  {x.note && (
+                    <p className="mt-2 whitespace-pre-wrap break-words text-sm">
+                      {x.note}
+                    </p>
+                  )}
                 </div>
               ))}
             </Card>
@@ -277,7 +316,13 @@ export function MaintenanceDetailPage({ id }: { id: number }) {
               ) : (
                 d.schedules.map((x) => (
                   <div key={x.id} className="rounded-xl bg-accent p-4 text-sm">
-                    <b>{formatDate(x.start)}</b>
+                    <b>{formatDate(x.start, true)}</b>
+                    <p className="mt-1 text-secondary-foreground">
+                      Đến {formatDate(x.end, true)} ·{" "}
+                      {x.status === "ACTIVE"
+                        ? "Lịch hiện tại"
+                        : "Lịch đã thay thế"}
+                    </p>
                     <p className="mt-1 text-secondary-foreground">
                       Dự kiến {x.durationMinutes} phút
                     </p>
@@ -309,7 +354,7 @@ export function MaintenanceDetailPage({ id }: { id: number }) {
                   <div key={x.id}>
                     <p className="text-sm font-semibold">{x.description}</p>
                     <p className="text-xs text-muted-foreground">
-                      {x.actor.name} · {formatDate(x.createdAt)}
+                      {x.actor.name} · {formatDate(x.createdAt, true)}
                     </p>
                   </div>
                 ))}
@@ -334,13 +379,11 @@ export function MaintenanceDetailPage({ id }: { id: number }) {
         {action && (
           <ActionDialog
             action={action}
-            version={r.version}
-            technicians={options.data?.technicians ?? []}
+            request={r}
             close={() => setAction("")}
             submit={async (payload) => {
               const map: Record<string, () => Promise<unknown>> = {
                 triage: () => mutations.triage.mutateAsync(payload),
-                assign: () => mutations.assign.mutateAsync(payload),
                 schedule: () => mutations.schedule.mutateAsync(payload),
                 progress: () => mutations.workLog.mutateAsync(payload),
                 material: () => mutations.material.mutateAsync(payload),
@@ -374,26 +417,25 @@ export function MaintenanceDetailPage({ id }: { id: number }) {
 }
 function ActionDialog({
   action,
-  version,
-  technicians,
+  request,
   close,
   submit,
 }: {
   action: string;
-  version: number;
-  technicians: Array<{ id: number; name: string }>;
+  request: MaintenanceRow;
   close: () => void;
   submit: (p: any) => Promise<void>;
 }) {
-  const now = DEFAULT_SCHEDULE_START;
+  const schedule = maintenanceScheduleDefaults();
+  const now = schedule.plannedStart;
   const [form, setForm] = useState<any>({
-    version,
-    category: "OTHER",
-    priority: "MEDIUM",
-    slaDueAt: now,
-    technicianId: technicians[0]?.id,
+    version: request.version,
+    category: request.category,
+    priority: request.priority,
+    safetyRisk: request.safetyRisk,
+    slaDueAt: request.slaDueAt?.slice(0, 16) || now,
     scheduledStart: now,
-    scheduledEnd: DEFAULT_SCHEDULE_END,
+    scheduledEnd: schedule.plannedEnd,
     estimatedDurationMinutes: 60,
     tenantPresenceRequired: false,
     actionType: "PROGRESS",
@@ -424,14 +466,7 @@ function ActionDialog({
           label="Loại sự cố"
           value={form.category}
           onChange={(v: string) => setForm({ ...form, category: v })}
-          options={[
-            ["OTHER", "Khác"],
-            ["ELECTRICAL", "Điện"],
-            ["WATER", "Nước"],
-            ["AIR_CONDITIONER", "Điều hòa"],
-            ["SECURITY", "An ninh"],
-            ["FIRE_SAFETY", "PCCC"],
-          ]}
+          options={Object.entries(maintenanceCategories)}
         />
         <Select
           label="Mức độ"
@@ -451,13 +486,6 @@ function ActionDialog({
           onChange={(v: string) => setForm({ ...form, slaDueAt: v })}
         />
       </>
-    ) : action === "assign" ? (
-      <Select
-        label="Nhân viên kỹ thuật"
-        value={form.technicianId}
-        onChange={(v: string) => setForm({ ...form, technicianId: Number(v) })}
-        options={technicians.map((x) => [String(x.id), x.name])}
-      />
     ) : action === "schedule" ? (
       <>
         <Input
@@ -586,12 +614,6 @@ function ActionDialog({
     </div>
   );
 }
-const DEFAULT_SCHEDULE_START = new Date(Date.now() + 3600000)
-  .toISOString()
-  .slice(0, 16);
-const DEFAULT_SCHEDULE_END = new Date(Date.now() + 7200000)
-  .toISOString()
-  .slice(0, 16);
 function Card({
   title,
   children,

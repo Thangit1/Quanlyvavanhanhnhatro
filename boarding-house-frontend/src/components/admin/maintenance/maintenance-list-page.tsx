@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import {
   CalendarDays,
   Download,
+  Eye,
   KanbanSquare,
   LayoutList,
   Plus,
@@ -31,31 +32,30 @@ import type {
   MaintenanceFilters,
   MaintenanceRow,
 } from "@/types/admin-maintenance";
+import { maintenanceStatuses } from "@/types/admin-maintenance";
+import {
+  maintenanceKanbanColumns,
+  maintenanceStatusGroup,
+} from "@/lib/maintenance-workflow";
 const initial: MaintenanceFilters = { page: 0, size: 20, sort: "newest" };
 const tabs = [
   "",
-  "NEW",
+  "PENDING_INTAKE",
   "UNASSIGNED",
-  "SCHEDULED",
-  "IN_PROGRESS",
-  "WAITING_PARTS",
-  "INSPECTION_PENDING",
+  ...Object.keys(maintenanceStatuses).filter(
+    (status) => !["PENDING_INTAKE", "NEW", "SUBMITTED"].includes(status),
+  ),
   "OVERDUE",
-  "RESOLVED",
-  "CANCELLED",
 ];
-const tabNames = [
-  "Tất cả",
-  "Mới tiếp nhận",
-  "Chưa phân công",
-  "Đã lên lịch",
-  "Đang xử lý",
-  "Chờ vật tư",
-  "Chờ nghiệm thu",
-  "Quá hạn",
-  "Đã hoàn thành",
-  "Đã hủy",
-];
+const tabNames = tabs.map((status) =>
+  status === ""
+    ? "Tất cả"
+    : status === "UNASSIGNED"
+      ? "Chưa phân công"
+      : status === "OVERDUE"
+        ? "Quá hạn"
+        : (maintenanceStatuses[status] ?? status),
+);
 export function MaintenanceListPage() {
   const params = useSearchParams();
   const [propertyId, setPropertyId] = useManagementProperty(
@@ -98,7 +98,7 @@ export function MaintenanceListPage() {
     summary.data
       ? [
           ["Đang mở", summary.data.openRequests, Wrench],
-          ["Mới tiếp nhận", summary.data.newRequests, Plus],
+          ["Chờ tiếp nhận", summary.data.newRequests, Plus],
           ["Khẩn cấp", summary.data.urgentRequests, Zap],
           ["Quá hạn SLA", summary.data.overdueRequests, CalendarDays],
           ["Chi phí tháng", formatCurrency(summary.data.monthlyCost), Download],
@@ -328,6 +328,7 @@ function Table({ rows }: { rows: MaintenanceRow[] }) {
                 "SLA",
                 "Chi phí",
                 "Trạng thái",
+                "Thao tác",
               ].map((x) => (
                 <th key={x} className="px-4 py-3">
                   {x}
@@ -386,6 +387,16 @@ function Table({ rows }: { rows: MaintenanceRow[] }) {
                 <td className="px-4 py-4">
                   <StatusBadge status={r.status} />
                 </td>
+                <td className="px-4 py-4">
+                  <Link
+                    href={`/admin/maintenance/${r.id}`}
+                    aria-label={`Xem yêu cầu ${r.requestCode}`}
+                    className={maintenanceStyles.secondary}
+                  >
+                    <Eye className="size-4" aria-hidden="true" />
+                    Xem
+                  </Link>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -406,8 +417,12 @@ function Table({ rows }: { rows: MaintenanceRow[] }) {
             <p className="mt-1 text-sm text-muted-foreground">
               {r.property.name} · {r.room?.name ?? "Khu vực chung"}
             </p>
-            <div className="mt-3 flex items-center justify-between">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
               <StatusBadge status={r.status} />
+              <span className="inline-flex items-center gap-1 text-sm font-semibold text-link">
+                <Eye className="size-4" aria-hidden="true" />
+                Xem
+              </span>
               {r.overdue && (
                 <span className="text-xs font-bold text-danger">
                   Đã quá SLA
@@ -421,13 +436,7 @@ function Table({ rows }: { rows: MaintenanceRow[] }) {
   );
 }
 function Kanban({ rows }: { rows: MaintenanceRow[] }) {
-  const statuses = [
-    "NEW",
-    "ASSIGNED",
-    "IN_PROGRESS",
-    "WAITING_PARTS",
-    "INSPECTION_PENDING",
-  ];
+  const statuses = maintenanceKanbanColumns(rows);
   return (
     <div className="flex gap-4 overflow-x-auto pb-3">
       {statuses.map((status) => (
@@ -438,12 +447,15 @@ function Kanban({ rows }: { rows: MaintenanceRow[] }) {
           <div className="mb-3 flex items-center justify-between">
             <StatusBadge status={status} />
             <span className="text-xs font-bold text-muted-foreground">
-              {rows.filter((x) => x.status === status).length}
+              {
+                rows.filter((x) => maintenanceStatusGroup(x.status) === status)
+                  .length
+              }
             </span>
           </div>
           <div className="space-y-3">
             {rows
-              .filter((x) => x.status === status)
+              .filter((x) => maintenanceStatusGroup(x.status) === status)
               .map((r) => (
                 <Link
                   key={r.id}
