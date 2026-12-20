@@ -245,7 +245,7 @@ class Prompt17WorkflowHttpTest {
         assertThat(f.db.sql("SELECT COUNT(*) FROM communication_deliveries WHERE source_id=:id AND source_key LIKE 'ONBOARD:ACTIVATE:%' AND status='SENT'").param("id",c).query(Long.class).single()).isOne();
     }
     @AfterAll void evidence()throws Exception{
-        var dir=Path.of("../docs/qa/prompt17");Files.createDirectories(dir);Files.writeString(dir.resolve("http.json"),json.writeValueAsString(Map.of("cases",evidence,"smtp","isolated Mailpit only","productionDataTouched",false)));
+        var dir=Path.of(System.getProperty("qa.artifact.root","../target/qa"),"prompt17");Files.createDirectories(dir);Files.writeString(dir.resolve("http.json"),json.writeValueAsString(Map.of("cases",evidence,"smtp","isolated Mailpit only","productionDataTouched",false)));
         if(!Boolean.getBoolean("prompt17.browser"))return;
         var p=place();String run=key();Files.writeString(Path.of("D:/DATN/prompt17-browser-ready.json"),json.writeValueAsString(Map.of("runId",run,"api",base(),"propertyId",p.property(),"roomId",p.room(),"email","p03-1@test.invalid","password",PASSWORD,"tenantEmail","browser17-"+run+"@test.invalid","tenantPhone","09"+String.format("%08d",p.room()+1700),"mailpit","http://127.0.0.1:18017")));
         Path done=Path.of("D:/DATN/prompt17-browser-complete.json");long end=System.nanoTime()+Duration.ofMinutes(15).toNanos();while(System.nanoTime()<end){drain();if(Files.exists(done)){var r=json.readTree(Files.readString(done));if(run.equals(r.path("runId").asText())){assertThat(r.path("status").asText()).isEqualTo("PASS");return;}}Thread.sleep(250);}throw new AssertionError("Prompt17 browser timed out");

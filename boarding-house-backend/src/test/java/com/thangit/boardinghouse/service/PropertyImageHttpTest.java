@@ -61,7 +61,7 @@ class PropertyImageHttpTest {
   String managed=changed.path("thumbnailUrl").asText();assertThat(managed).isNotEqualTo(current);get(managed,manager,200);get(managed,owner,200);
  }
  @AfterAll void browser()throws Exception{
-  Path dir=Path.of("../docs/qa/property-images");Files.createDirectories(dir);Files.writeString(dir.resolve("http.json"),json.writeValueAsString(Map.of("cases",evidence,"storage",root.toString())));
+  Path dir=Path.of(System.getProperty("qa.artifact.root","../target/qa"),"property-images");Files.createDirectories(dir);Files.writeString(dir.resolve("http.json"),json.writeValueAsString(Map.of("cases",evidence,"storage",root.toString())));
   if(!Boolean.getBoolean("propertyImages.browser"))return;
   String run=UUID.randomUUID().toString();Files.writeString(Path.of("D:/DATN/prompt12-browser-ready.json"),json.writeValueAsString(Map.of("runId",run,"api",base(),"propertyId",property,"email","p03-1@test.invalid","password","Property-QA-2026!")));
   long until=System.nanoTime()+Duration.ofMinutes(10).toNanos();Path done=Path.of("D:/DATN/prompt12-browser-complete.json");while(System.nanoTime()<until){if(Files.exists(done)){var result=json.readTree(Files.readString(done));if(run.equals(result.path("runId").asText())){assertThat(result.path("status").asText()).isEqualTo("PASS");return;}}Thread.sleep(250);}throw new AssertionError("Property image browser timed out");

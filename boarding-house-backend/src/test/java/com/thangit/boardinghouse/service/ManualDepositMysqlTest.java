@@ -34,7 +34,7 @@ class ManualDepositMysqlTest {
         System.setProperty("prompt03.mysql.user","root");System.setProperty("prompt03.mysql.password","");
         f.setup("manual_deposits_test_","52");
         var old=f.db.sql("SELECT * FROM deposit_transactions ORDER BY id").query().listOfRows();
-        Flyway.configure().dataSource(f.dataSource).load().migrate();
+        Flyway.configure().dataSource(f.dataSource).target("53").load().migrate();
         for(var row:old){var after=f.db.sql("SELECT * FROM deposit_transactions WHERE id=:id").param("id",row.get("id")).query().singleRow();for(var entry:row.entrySet())assertThat(after.get(entry.getKey())).isEqualTo(entry.getValue());}
         assertThat(f.db.sql("SELECT MAX(CAST(version AS UNSIGNED)) FROM flyway_schema_history WHERE success=1").query(Integer.class).single()).isEqualTo(53);
         repo=new DepositEvidenceRepository(f.db);images=new DepositEvidenceService(repo,f.ledger,new PropertyImageStorage(System.getProperty("qa.artifact.root","../target")+"/unused-validator"));

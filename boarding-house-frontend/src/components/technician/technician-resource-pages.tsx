@@ -1,5 +1,6 @@
 "use client";
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
+import { proposalLabels } from "@/lib/maintenance-proposals";
 import Link from "next/link";
 import {
   Bar,
@@ -22,6 +23,7 @@ import {
 import {
   useEmergencyTasks,
   useMaterialRequests,
+  useReceiveMaintenanceMaterial,
   usePreventivePlans,
   useTechnicianAccount,
   useTechnicianAsset,
@@ -329,7 +331,9 @@ export function MaterialsPage() {
                   </td>
                   <td className="px-4 py-3">{x.minimumQuantity}</td>
                   <td className="px-4 py-3">{formatMoney(x.unitPrice)}</td>
-                  <td className="px-4 py-3">{x.status}</td>
+                  <td className="px-4 py-3">
+                    {proposalLabels[x.status] ?? x.status}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -344,13 +348,26 @@ export function MaterialsPage() {
 
 export function MaterialRequestsPage() {
   const q = useMaterialRequests();
+  const mutation = useReceiveMaintenanceMaterial();
+  const guard = useRef(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState<number>();
   const receive = async (id: number, version: number) => {
+    if (guard.current) return;
+    guard.current = true;
+    setError("");
+    setNotice("");
     setBusy(id);
     try {
-      await technicianService.receiveMaterial(id, version);
-      await q.refetch();
+      await mutation.mutateAsync({ id, version });
+      setNotice(
+        "Đã xác nhận nhận vật tư. Chưa ghi nhận xuất dùng hoặc thanh toán.",
+      );
+    } catch (e) {
+      setError(apiErrorMessage(e));
     } finally {
+      guard.current = false;
       setBusy(undefined);
     }
   };
@@ -359,6 +376,16 @@ export function MaterialRequestsPage() {
       title="Yêu cầu vật tư"
       description="Theo dõi phê duyệt, nhận, sử dụng và hoàn trả vật tư."
     >
+      {error && (
+        <p role="alert" className="mb-4 text-sm text-danger">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="mb-4 text-sm text-success">
+          {notice}
+        </p>
+      )}
       {q.isLoading ? (
         <Loading />
       ) : q.isError || !q.data ? (
@@ -370,7 +397,7 @@ export function MaterialRequestsPage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="text-xs font-semibold text-link">
-                    {x.taskCode} · {x.urgency}
+                    {x.taskCode} · {proposalLabels[x.urgency] ?? x.urgency}
                   </p>
                   <h2 className="mt-1 font-bold">{x.taskTitle}</h2>
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -378,7 +405,7 @@ export function MaterialRequestsPage() {
                   </p>
                 </div>
                 <span className="rounded-full bg-warning-muted px-3 py-1 text-xs font-semibold text-warning">
-                  {x.status}
+                  {proposalLabels[x.status] ?? x.status}
                 </span>
               </div>
               <div className="mt-4 space-y-2">

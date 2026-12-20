@@ -32,7 +32,8 @@ const next = spawn(
     stdio: ["ignore", output, output],
     env: {
       ...process.env,
-      NEXT_AUDIT_DIST_DIR: ".next-audit-auth",
+      NEXT_AUDIT_DIST_DIR:
+        process.env.AUTH_BROWSER_DIST_DIR || ".next-audit-auth",
       AUTH_PROXY_BACKEND_URL: process.env.AUTH_BROWSER_BACKEND,
       NODE_OPTIONS: "--max-old-space-size=384",
     },

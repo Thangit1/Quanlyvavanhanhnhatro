@@ -1,5 +1,6 @@
 "use client";
 import { maintenanceStyles } from "./maintenance-styles";
+import { proposalLabels } from "@/lib/maintenance-proposals";
 import { FormInput } from "@/components/ui/number-input";
 import { parseNumericFields } from "@/lib/numeric-input";
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -150,7 +151,7 @@ export function PreventivePage() {
             <div className="flex justify-between">
               <Repeat2 className="size-5 text-link" />
               <span className="rounded-full bg-success-muted px-2 py-1 text-xs font-bold text-success">
-                {x.status}
+                {proposalLabels[x.status] ?? x.status}
               </span>
             </div>
             <h3 className="mt-4 font-black">{x.name}</h3>

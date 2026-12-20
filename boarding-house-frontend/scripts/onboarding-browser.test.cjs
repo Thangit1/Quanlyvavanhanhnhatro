@@ -44,6 +44,12 @@ for (const [name, file] of [
   ["handover", "components/shared/onboarding-handover-editor.tsx"],
   ["procedures", "components/shared/onboarding-procedures.tsx"],
   ["@/lib/format", "lib/format.ts"],
+  ["./handover-evidence", "components/shared/handover-evidence.tsx"],
+  ["./image-upload", "components/shared/image-upload.tsx"],
+  [
+    "@/components/admin/accounts/account-ui",
+    "components/admin/accounts/account-ui.tsx",
+  ],
 ]) {
   modules[name] = ts.transpileModule(
     fs.readFileSync(path.join(root, "src", file), "utf8"),
@@ -58,6 +64,12 @@ for (const [name, file] of [
 }
 modules["next/link"] =
   "const React=require('react');module.exports=function Link(p){return React.createElement('a',p,p.children)}";
+modules["next/image"] = "module.exports=()=>null";
+modules["lucide-react"] = "module.exports=new Proxy({},{get:()=>()=>null})";
+modules["@/services/api-client"] =
+  "exports.apiClient={get:async()=>{throw Error('Unexpected API access in onboarding fixture')}}";
+modules["@/hooks/use-handover-evidence"] =
+  "exports.useHandoverEvidenceActions=()=>({});exports.useHandoverEvidenceBlob=()=>({});exports.useHandoverReportSearch=()=>({data:[],isLoading:false})";
 modules["@/lib/api-error"] =
   "exports.apiErrorMessage=(error,fallback)=>fallback;";
 modules.entry = fs.readFileSync(

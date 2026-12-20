@@ -189,6 +189,16 @@ export interface Cost {
   approvalStatus: string;
   note?: string;
   createdAt: string;
+  proposerName?: string;
+  proposalKind?: string;
+  items?: {
+    costType: string;
+    name: string;
+    quantity: number;
+    unitPrice: number;
+    amount: number;
+    reason: string;
+  }[];
 }
 export interface Attachment {
   id: number;

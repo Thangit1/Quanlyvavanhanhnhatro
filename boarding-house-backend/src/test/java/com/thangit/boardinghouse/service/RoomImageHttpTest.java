@@ -61,7 +61,7 @@ class RoomImageHttpTest extends PropertyImageHttpTest {
         get("/tenant/contracts/"+contract+"/room-images/"+current.substring(current.lastIndexOf('/')+1),tenant,404);
     }
     @Override @AfterAll void browser()throws Exception{
-        var dir=Path.of("../docs/qa/room-images");Files.createDirectories(dir);Files.writeString(dir.resolve("http.json"),json.writeValueAsString(Map.of("cases",evidence)));
+        var dir=Path.of(System.getProperty("qa.artifact.root","../target/qa"),"room-images");Files.createDirectories(dir);Files.writeString(dir.resolve("http.json"),json.writeValueAsString(Map.of("cases",evidence)));
         if(!Boolean.getBoolean("roomImages.browser"))return;
         String run=UUID.randomUUID().toString();var ready=Path.of("D:/DATN/prompt16-browser-ready.json");
         Files.writeString(ready,json.writeValueAsString(Map.of("runId",run,"api",base(),"propertyId",property,"roomId",room,"email","p03-1@test.invalid","password","Property-QA-2026!")));

@@ -552,8 +552,14 @@ async function until(expression, timeout = 20000) {
     } catch {}
     await sleep(100);
   }
+  console.error(
+    "Invalid form controls",
+    await evaluate(
+      "Array.from(document.querySelectorAll('input,select,textarea')).filter(n=>!n.validity.valid).map(n=>({name:n.name,value:n.value,error:n.validationMessage}))",
+    ),
+  );
   throw Error(
-    `UI condition timed out: ${expression}; ${await evaluate("document.querySelector('dialog')?.innerText || document.body.innerText")}`,
+    `UI condition timed out: ${expression}; ${await evaluate("document.querySelector('main')?.innerText || document.body.innerText")}; writes=${JSON.stringify(requests.filter((r) => r.method === "POST"))}`,
   );
 }
 const js = (value) => JSON.stringify(value);
@@ -567,6 +573,14 @@ async function intercept(event) {
     await sleep(2000);
   let status, data;
   try {
+    if (
+      event.request.url.includes("/admin/rooms") &&
+      event.request.postData?.startsWith("--")
+    ) {
+      // The service sends the room JSON as a Blob part; CDP omits file bytes.
+      // Read the exact submitted Blob without changing the outgoing FormData.
+      event.request.postData = await evaluate("window.__roomFixtureJson");
+    }
     [status, data] = api(event.request);
   } catch (error) {
     status = 500;
@@ -823,6 +837,14 @@ async function intercept(event) {
     );
     await go("/admin/rooms/new?propertyId=10");
     await until("document.body.innerText.includes('Lưu phòng')");
+    await evaluate(`(() => {
+      const send = XMLHttpRequest.prototype.send;
+      XMLHttpRequest.prototype.send = function(body) {
+        if (body instanceof FormData && body.get('room') instanceof Blob)
+          window.__roomFixtureJson = body.get('room').text();
+        return send.call(this, body);
+      };
+    })()`);
     await fillLabel("Mã phòng", "P101");
     await fillLabel("Tên phòng", "Test Single");
     await fillLabel("Giá thuê/tháng", "1200000");

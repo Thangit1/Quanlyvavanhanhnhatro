@@ -269,7 +269,10 @@ function api(request) {
       ];
     let items = [manager, tenant, ...directAccounts];
     const role = url.searchParams.get("role");
-    if (role) items = items.filter((i) => i.role_code === role);
+    if (role)
+      items = items.filter((i) =>
+        role === "STAFF" ? i.role_code !== "TENANT" : i.role_code === role,
+      );
     const keyword = url.searchParams.get("keyword");
     if (keyword)
       items = items.filter((i) =>

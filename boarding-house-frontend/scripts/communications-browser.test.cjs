@@ -70,6 +70,8 @@ function checkoutApi(request) {
     body = request.postData ? JSON.parse(request.postData) : {};
   requests.push({ url: request.url, method: request.method });
   if (request.method === "OPTIONS") return [204, null];
+  if (p === "/api/owner/integrations") return [200, []];
+  if (p === "/api/push/options") return [200, []];
   if (p === "/api/communications/options")
     return [
       200,

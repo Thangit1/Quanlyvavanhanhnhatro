@@ -185,14 +185,18 @@ public class AdminMaintenanceRepository {
                        BigDecimal other, String responsibility, BigDecimal tenantShare,
                        String note, long actor, long version) {
         BigDecimal total = labor.add(material).add(external).add(other);
-        int changed = jdbc.sql("UPDATE maintenance_requests SET estimated_cost=:total,cost_responsibility=:responsibility,status='WAITING_APPROVAL',version=version+1 WHERE id=:id AND version=:version AND status NOT IN ('RESOLVED','CANCELLED')")
-                .param("total", total).param("responsibility", responsibility).param("id", id).param("version", version).update();
-        if (changed > 0) jdbc.sql("INSERT INTO maintenance_costs(maintenance_request_id,labor_cost,material_cost,external_service_cost,other_cost,total_cost,responsibility,tenant_share_amount,proposed_by,note) VALUES(:id,:labor,:material,:external,:other,:total,:responsibility,:tenant,:actor,:note)")
-                .param("id", id).param("labor", labor).param("material", material).param("external", external).param("other", other).param("total", total).param("responsibility", responsibility).param("tenant", tenantShare).param("actor", actor).param("note", blank(note)).update();
+        String fingerprint=com.thangit.boardinghouse.service.MaintenanceProposalRules.fingerprint(labor,material,external,other,responsibility,tenantShare,note);
+        new com.thangit.boardinghouse.service.MaintenanceProposalRules(jdbc).newCost(id,total,fingerprint);
+        int changed = jdbc.sql("UPDATE maintenance_requests SET status='WAITING_APPROVAL',version=version+1 WHERE id=:id AND version=:version AND status NOT IN ('RESOLVED','CANCELLED')")
+                .param("id", id).param("version", version).update();
+        if (changed > 0) jdbc.sql("INSERT INTO maintenance_costs(maintenance_request_id,labor_cost,material_cost,external_service_cost,other_cost,total_cost,responsibility,tenant_share_amount,proposed_by,note,proposal_kind,submission_fingerprint) VALUES(:id,:labor,:material,:external,:other,:total,:responsibility,:tenant,:actor,:note,'ADDITIONAL',:fingerprint)")
+                .param("id", id).param("labor", labor).param("material", material).param("external", external).param("other", other).param("total", total).param("responsibility", responsibility).param("tenant", tenantShare).param("actor", actor).param("note", blank(note)).param("fingerprint",fingerprint).update();
         return changed;
     }
 
+    public void requireReviewed(long id){new com.thangit.boardinghouse.service.MaintenanceProposalRules(jdbc).requireReviewed(id);}
     public int complete(long id, String diagnosis, String resolution, long version) {
+        new com.thangit.boardinghouse.service.MaintenanceProposalRules(jdbc).requireCompletionEvidence(id);
         return jdbc.sql("UPDATE maintenance_requests SET diagnosis=:diagnosis,resolution=:resolution,progress_percent=100,status='INSPECTION_PENDING',completed_at=NOW(),version=version+1 WHERE id=:id AND version=:version AND status IN ('IN_PROGRESS','WAITING_PARTS','WAITING_TENANT','WAITING_APPROVAL','ON_HOLD') AND NOT EXISTS(SELECT 1 FROM maintenance_costs pending WHERE pending.maintenance_request_id=:id AND pending.approval_status='PENDING')")
                 .param("diagnosis", diagnosis).param("resolution", resolution).param("id", id).param("version", version).update();
     }

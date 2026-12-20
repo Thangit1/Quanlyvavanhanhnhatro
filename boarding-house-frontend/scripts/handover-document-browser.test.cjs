@@ -39,6 +39,12 @@ const modules = {
 };
 for (const [name, file] of [
   ["documents", "components/shared/handover-document.tsx"],
+  ["./handover-evidence", "components/shared/handover-evidence.tsx"],
+  ["./image-upload", "components/shared/image-upload.tsx"],
+  [
+    "@/components/admin/accounts/account-ui",
+    "components/admin/accounts/account-ui.tsx",
+  ],
 ]) {
   modules[name] = ts.transpileModule(
     fs.readFileSync(path.join(root, "src", file), "utf8"),
@@ -53,6 +59,10 @@ for (const [name, file] of [
 }
 modules["next/link"] =
   "const React=require('react');module.exports=function Link(p){return React.createElement('a',p,p.children)}";
+modules["next/image"] = "module.exports=()=>null";
+modules["lucide-react"] = "module.exports=new Proxy({},{get:()=>()=>null})";
+modules["@/hooks/use-handover-evidence"] =
+  "exports.useHandoverEvidenceActions=()=>({});exports.useHandoverEvidenceBlob=()=>({});exports.useHandoverReportSearch=()=>({data:[],isLoading:false})";
 modules["@/lib/format"] =
   "exports.formatDate=String;exports.formatCurrency=n=>String(n)+' VND';";
 modules["@/providers/auth-provider"] =

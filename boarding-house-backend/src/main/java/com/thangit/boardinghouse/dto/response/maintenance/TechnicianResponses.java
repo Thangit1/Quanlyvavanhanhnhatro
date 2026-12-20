@@ -55,7 +55,8 @@ public final class TechnicianResponses {
     public record Cost(long id, BigDecimal laborCost, BigDecimal materialCost,
                        BigDecimal externalServiceCost, BigDecimal otherCost,
                        BigDecimal totalCost, String responsibility,
-                       String approvalStatus, String note, LocalDateTime createdAt) {}
+                       String approvalStatus, String note, LocalDateTime createdAt, List<CostItemDetail> items, String proposerName, String proposalKind) {}
+    public record CostItemDetail(String costType,String name,BigDecimal quantity,BigDecimal unitPrice,BigDecimal amount,String reason) {}
     public record Attachment(long id, String type, String name, String mimeType, long size,
                              String caption, String url, LocalDateTime createdAt) {}
     public record MessageRow(long id, String senderName, String senderRole, String content,

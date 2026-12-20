@@ -17,6 +17,8 @@ import {
   ShieldCheck,
   XCircle,
 } from "lucide-react";
+import { MaintenanceProposals } from "./maintenance-proposals";
+import { operationsLink, proposalLabels } from "@/lib/maintenance-proposals";
 import { MaintenanceEvidence } from "./maintenance-evidence";
 import { MaintenanceAssignment } from "./maintenance-assignment";
 import { maintenanceScheduleDefaults } from "@/lib/maintenance-workflow";
@@ -256,11 +258,13 @@ export function MaintenanceDetailPage({ id }: { id: number }) {
               {d.costs.map((x) => (
                 <div key={x.id} className="mt-3 rounded-xl bg-accent p-4">
                   <div className="flex justify-between">
-                    <b>Tổng chi phí</b>
+                    <b>Đề xuất #{x.id}</b>
                     <b className="text-link">{formatCurrency(x.totalCost)}</b>
                   </div>
                   <p className="mt-1 text-xs text-secondary-foreground">
-                    Trách nhiệm: {x.responsibility} · {x.approvalStatus}
+                    Trách nhiệm:{" "}
+                    {proposalLabels[x.responsibility] ?? x.responsibility} ·{" "}
+                    {proposalLabels[x.approvalStatus] ?? x.approvalStatus}
                   </p>
                   <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
                     <div>Nhân công: {formatCurrency(x.laborCost)}</div>
@@ -278,6 +282,7 @@ export function MaintenanceDetailPage({ id }: { id: number }) {
                 </div>
               ))}
             </Card>
+            <MaintenanceProposals taskId={id} propertyId={r.property.id} />
             <MaintenanceEvidence taskId={id} />
             <Card title="Nghiệm thu">
               {d.permissions.canInspect && (
@@ -333,7 +338,7 @@ export function MaintenanceDetailPage({ id }: { id: number }) {
             <Card title="Chi phí">
               <Link
                 className="text-sm text-link underline"
-                href="/admin/maintenance/assets"
+                href={operationsLink("costs", id)}
               >
                 Duyệt vật tư & chi phí tại Tài sản và vận hành
               </Link>

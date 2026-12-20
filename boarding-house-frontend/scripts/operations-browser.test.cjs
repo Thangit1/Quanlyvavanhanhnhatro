@@ -79,6 +79,7 @@ function operationApi(request) {
     route = u.pathname.replace(/^\/api/, ""),
     params = Object.fromEntries(u.searchParams);
   requests.push({ route, params, method: request.method });
+  if (route === "/owner/integrations") return [200, []];
   if (request.method === "OPTIONS") return [204, null];
   if (route === "/admin/operations/options")
     return [
@@ -186,6 +187,12 @@ function operationApi(request) {
                   property_name: "House A",
                   task_id: 71,
                   status: "PENDING",
+                  can_review:
+                    role === "OWNER" ||
+                    (tab === "approvals" && role === "MANAGER"),
+                  can_approve:
+                    role === "OWNER" ||
+                    (tab === "approvals" && role === "MANAGER"),
                   version: 0,
                   items: "Part fixture × 3",
                   requester: "Technician fixture",
@@ -201,6 +208,12 @@ function operationApi(request) {
                     property_name: "House A",
                     task_id: 71,
                     status: "PENDING",
+                    can_review:
+                      role === "OWNER" ||
+                      (tab === "approvals" && role === "MANAGER"),
+                    can_approve:
+                      role === "OWNER" ||
+                      (tab === "approvals" && role === "MANAGER"),
                     version: 4,
                     estimated_cost: 1000,
                     actual_cost: 300,
@@ -486,6 +499,7 @@ function fallbackApi(request) {
   const u = new URL(request.url),
     route = u.pathname.replace(/^\/api/, "");
   requests.push({ route, params: Object.fromEntries(u.searchParams) });
+  if (route === "/owner/integrations") return [200, []];
   if (request.method === "OPTIONS") return [204, null];
   const user = {
     id: 1,
@@ -885,7 +899,7 @@ async function intercept(event) {
     cases.push("stock-receipt-has-idempotency-key-and-real-quantity");
     await click("Duyệt vật tư");
     await until("document.body.innerText.includes('TASK-A')");
-    await click("Duyệt");
+    await click("Phê duyệt");
     await fill("dialog[open] input[name=reason]", "Approved requirement");
     await click("Xác nhận lưu", "document.querySelector(\'dialog[open]\')");
     await until("!document.querySelector('dialog[open]')");
@@ -979,7 +993,7 @@ async function intercept(event) {
     await until("document.body.innerText.includes('TASK-A')");
     assert.ok(
       !(await evaluate(
-        "[...document.querySelectorAll('tbody button')].some(e=>e.textContent==='Duyệt')",
+        "[...document.querySelectorAll('tbody button')].some(e=>e.textContent==='Phê duyệt')",
       )),
     );
     cases.push("manager-redacts-money-and-hides-cost-approval");
@@ -999,10 +1013,10 @@ async function intercept(event) {
     );
     cases.push("staff-list-is-separated-from-tenants-and-shows-company");
     await go("/admin/settings");
-    await until("document.body.innerText.includes('Fixture operations')");
+    await until("document.body.innerText.includes('Việc cần thiết lập')");
     assert.ok(
       await evaluate(
-        "document.body.innerText.includes('Cấu hình chung hiện thuộc tài khoản chủ nhà')",
+        "document.body.innerText.includes('2 nhà trọ đang quản lý')",
       ),
     );
     assert.ok(

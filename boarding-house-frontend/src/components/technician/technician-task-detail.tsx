@@ -1,12 +1,13 @@
 "use client";
+import { proposalLabels } from "@/lib/maintenance-proposals";
+import { MaintenancePhotoUpload } from "@/components/technician/maintenance-photo-upload";
 import { FormInput } from "@/components/ui/number-input";
 import { NumberInput } from "@/components/ui/number-input";
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
   ArrowLeft,
-  Camera,
   CheckCircle2,
   ClipboardCheck,
   Clock3,
@@ -20,7 +21,6 @@ import {
   Save,
   Send,
   Stethoscope,
-  Upload,
 } from "lucide-react";
 import { useTaskMutations, useTechnicianTask } from "@/hooks/use-technician";
 import { apiErrorMessage } from "@/lib/api-error";
@@ -45,6 +45,8 @@ export function TechnicianTaskDetail({ id }: { id: number }) {
   const q = useTechnicianTask(id);
   const m = useTaskMutations(id);
   const [tab, setTab] = useState<(typeof tabs)[number]>("Tổng quan");
+  const actionGuard = useRef(false);
+  const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   if (q.isLoading) return <Loading />;
@@ -56,6 +58,9 @@ export function TechnicianTaskDetail({ id }: { id: number }) {
     );
   const d = q.data;
   const run = async (action: string, payload: object) => {
+    if (actionGuard.current) return;
+    actionGuard.current = true;
+    setBusy(true);
     setError("");
     setNotice("");
     try {
@@ -65,6 +70,9 @@ export function TechnicianTaskDetail({ id }: { id: number }) {
       );
     } catch (e) {
       setError(apiErrorMessage(e, "Không thể cập nhật công việc."));
+    } finally {
+      actionGuard.current = false;
+      setBusy(false);
     }
   };
   return (
@@ -142,7 +150,16 @@ export function TechnicianTaskDetail({ id }: { id: number }) {
           setNotice={setNotice}
         />
       )}{" "}
-      {tab === "Vật tư & chi phí" && <MaterialsCosts d={d} run={run} />}{" "}
+      {tab === "Vật tư & chi phí" && (
+        <fieldset disabled={busy} aria-busy={busy} className="min-w-0">
+          <MaterialsCosts d={d} run={run} />
+          {busy && (
+            <p role="status" className="mt-3 text-sm text-muted-foreground">
+              Đang gửi đề xuất…
+            </p>
+          )}
+        </fieldset>
+      )}{" "}
       {tab === "Trao đổi & lịch sử" && <MessagesHistory d={d} run={run} />}
     </Page>
   );
@@ -556,24 +573,6 @@ function ChecklistFiles({
       setError(apiErrorMessage(e));
     }
   };
-  const up = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget),
-      file = f.get("file");
-    if (!(file instanceof File) || !file.size) return;
-    try {
-      await upload({
-        version: d.task.version,
-        type: String(f.get("type")),
-        file,
-        caption: String(f.get("caption") ?? ""),
-      });
-      setNotice("Đã tải ảnh lên.");
-      e.currentTarget.reset();
-    } catch (err) {
-      setError(apiErrorMessage(err));
-    }
-  };
   return (
     <div className="grid gap-5 xl:grid-cols-2">
       <section className="surface-card p-5 sm:p-6">
@@ -606,41 +605,9 @@ function ChecklistFiles({
         </div>
       </section>
       <section className="space-y-5">
-        <form
-          onSubmit={up}
-          className="space-y-3 rounded-2xl border border-border bg-card p-5"
-        >
-          <h2 className="flex items-center gap-2 font-bold">
-            <Camera className="size-5 text-link" />
-            Ảnh hiện trường và kết quả
-          </h2>
-          <select
-            name="type"
-            className="min-h-11 w-full rounded-xl border px-3"
-          >
-            <option value="BEFORE">Trước xử lý</option>
-            <option value="DURING">Trong xử lý</option>
-            <option value="AFTER">Sau xử lý / kết quả</option>
-            <option value="DOCUMENT">Tài liệu</option>
-          </select>
-          <input
-            name="caption"
-            placeholder="Mô tả ảnh"
-            className="min-h-11 w-full rounded-xl border px-3"
-          />
-          <input
-            name="file"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            required
-            className="block w-full text-sm"
-          />
-          <p className="text-xs text-muted-foreground">
-            JPEG, PNG hoặc WebP; tối đa 10 MB. Backend kiểm tra chữ ký tệp thực
-            tế.
-          </p>
-          <Submit label="Tải ảnh lên" icon={Upload} />
-        </form>
+        <MaintenancePhotoUpload
+          upload={(payload) => upload({ ...payload, version: d.task.version })}
+        />
         <section className="surface-card p-5 sm:p-6">
           <h2 className="font-bold">Tệp đã tải</h2>
           <div className="mt-3 space-y-2">
@@ -672,6 +639,7 @@ function MaterialsCosts({
   d: TaskDetail;
   run: (a: string, p: object) => Promise<void>;
 }) {
+  const [validation, setValidation] = useState("");
   const material = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -694,6 +662,16 @@ function MaterialsCosts({
   const cost = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
+    if (!(Number(f.get("quantity")) > 0) || !(Number(f.get("price")) > 0)) {
+      setValidation(
+        "Số lượng và đơn giá phải lớn hơn 0. Công việc không tốn phí không cần tạo đề xuất 0 đồng.",
+      );
+      e.currentTarget
+        .querySelector<HTMLInputElement>('[name="price"]')
+        ?.focus();
+      return;
+    }
+    setValidation("");
     void run("cost-proposals", {
       version: d.task.version,
       items: [
@@ -738,9 +716,9 @@ function MaterialsCosts({
               name="urgency"
               className="mt-1 min-h-11 w-full rounded-xl border px-3"
             >
-              <option>MEDIUM</option>
-              <option>HIGH</option>
-              <option>URGENT</option>
+              <option value="MEDIUM">Trung bình</option>
+              <option value="HIGH">Cao</option>
+              <option value="URGENT">Khẩn cấp</option>
             </select>
           </label>
           <Submit label="Gửi yêu cầu" />
@@ -768,6 +746,15 @@ function MaterialsCosts({
           className="space-y-3 rounded-2xl border border-border bg-card p-5"
         >
           <h2 className="font-bold">Đề xuất chi phí</h2>
+          <p className="text-sm text-muted-foreground">
+            Mỗi đề xuất mới là một khoản độc lập; không nhập lại khoản đã gửi.
+            Chi phí dự kiến và phát sinh đã ghi nhận không bị thay thế.
+          </p>
+          {validation && (
+            <p role="alert" className="text-sm text-danger">
+              {validation}
+            </p>
+          )}
           <label className="block text-sm font-medium">
             Loại chi phí
             <select
@@ -793,7 +780,9 @@ function MaterialsCosts({
               name="price"
               label="Đơn giá"
               type="number"
-              defaultValue="0"
+              min="0.01"
+              step="0.01"
+              defaultValue=""
               required
             />
           </div>
@@ -815,14 +804,43 @@ function MaterialsCosts({
         {d.costs.map((x) => (
           <section key={x.id} className="surface-card p-5 sm:p-6">
             <div className="flex justify-between">
-              <h2 className="font-bold">{formatMoney(x.totalCost)}</h2>
+              <h2 className="font-bold">
+                Đề xuất #{x.id} · {formatMoney(x.totalCost)}
+              </h2>
               <span className="text-xs font-semibold text-warning">
-                {x.approvalStatus}
+                {proposalLabels[x.approvalStatus] ?? x.approvalStatus}
               </span>
             </div>
             <p className="mt-2 text-sm text-muted-foreground">
-              {x.responsibility} · Kỹ thuật viên không thể tự phê duyệt
+              {proposalLabels[x.responsibility] ?? x.responsibility} · Kỹ thuật
+              viên không thể tự phê duyệt
             </p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {x.proposerName ?? "Chưa ghi nhận người đề xuất"} ·{" "}
+              {formatDate(x.createdAt)}
+            </p>
+            {x.proposalKind && (
+              <p className="text-xs text-muted-foreground">
+                {proposalLabels[x.proposalKind] ?? x.proposalKind}
+              </p>
+            )}
+            {x.items?.map((item, index) => (
+              <div key={index} className="mt-3 rounded-xl bg-muted p-3 text-sm">
+                <p className="break-words font-semibold">
+                  {item.name} · {proposalLabels[item.costType] ?? item.costType}
+                </p>
+                <p>
+                  {item.quantity} × {formatMoney(item.unitPrice)} ={" "}
+                  {formatMoney(item.amount)}
+                </p>
+                <p className="whitespace-pre-wrap break-words">{item.reason}</p>
+              </div>
+            ))}
+            {x.note && (
+              <p className="mt-2 whitespace-pre-wrap break-words text-sm">
+                {x.note}
+              </p>
+            )}
           </section>
         ))}
       </div>
@@ -1009,12 +1027,16 @@ function Input({
   type = "text",
   defaultValue,
   required = false,
+  min,
+  step,
 }: {
   name: string;
   label: string;
   type?: string;
   defaultValue?: string;
   required?: boolean;
+  min?: string;
+  step?: string;
 }) {
   return (
     <label className="block text-sm font-medium">
@@ -1023,8 +1045,11 @@ function Input({
         name={name}
         type={type}
         numericKind={/price|cost|amount/i.test(name) ? "currency" : "decimal"}
-        min={type === "number" ? 0 : undefined}
-        step={type === "number" && name === "quantity" ? "0.001" : undefined}
+        min={min ?? (type === "number" ? 0 : undefined)}
+        step={
+          step ??
+          (type === "number" && name === "quantity" ? "0.01" : undefined)
+        }
         defaultValue={defaultValue}
         required={required}
         className="mt-1 min-h-11 w-full rounded-xl border border-border px-3 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 focus:border-ring"

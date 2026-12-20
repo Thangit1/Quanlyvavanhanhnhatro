@@ -127,6 +127,18 @@ function api(request) {
     params = Object.fromEntries(u.searchParams);
   requests.push({ route, params, method: request.method });
   if (request.method === "OPTIONS") return [204, null];
+  if (route.endsWith("/transfer-requests")) return [200, []];
+  if (route.endsWith("/transfer-info"))
+    return [
+      200,
+      {
+        bankAvailable: false,
+        bankName: "",
+        accountName: "",
+        accountNumber: "",
+        transferContent: "",
+      },
+    ];
   if (request.method === "POST" && route.includes("/finance/")) {
     posts.push({
       route,

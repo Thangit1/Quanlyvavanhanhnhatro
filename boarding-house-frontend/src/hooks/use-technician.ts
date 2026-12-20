@@ -40,6 +40,7 @@ export function useTaskMutations(id: number) {
       qc.invalidateQueries({ queryKey: ["technician-emergency"] }),
       qc.invalidateQueries({ queryKey: ["technician-calendar"] }),
       qc.invalidateQueries({ queryKey: ["technician-notifications"] }),
+      qc.invalidateQueries({ queryKey: ["technician-material-requests"] }),
       qc.invalidateQueries({ queryKey: ["admin-maintenance"] }),
       qc.invalidateQueries({ queryKey: ["maintenance-detail"] }),
       qc.invalidateQueries({ queryKey: ["maintenance-summary"] }),
@@ -109,6 +110,24 @@ export const useMaterialRequests = () =>
     queryFn: api.materialRequests,
     refetchInterval: poll,
   });
+export function useReceiveMaintenanceMaterial() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, version }: { id: number; version: number }) =>
+      api.receiveMaterial(id, version),
+    onSuccess: async () => {
+      await Promise.all(
+        [
+          "technician-material-requests",
+          "technician-task",
+          "operations-workspace",
+          "maintenance-proposals",
+          "maintenance-detail",
+        ].map((key) => qc.invalidateQueries({ queryKey: [key] })),
+      );
+    },
+  });
+}
 export const useTechnicianNotifications = () =>
   useQuery({
     queryKey: ["technician-notifications"],

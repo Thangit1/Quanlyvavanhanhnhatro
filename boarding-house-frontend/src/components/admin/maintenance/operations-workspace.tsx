@@ -1,4 +1,8 @@
 "use client";
+import { ProposalDetails } from "./maintenance-proposals";
+import { positiveId, proposalLabels } from "@/lib/maintenance-proposals";
+import { maintenanceProposalsService } from "@/services/maintenance-proposals.service";
+import type { MaintenanceProposal } from "@/lib/maintenance-proposals";
 import { maintenanceStyles } from "./maintenance-styles";
 
 import Link from "next/link";
@@ -34,7 +38,7 @@ import { apiErrorMessage } from "@/lib/api-error";
 import { formatCurrency, formatDate } from "@/lib/format";
 
 type Tab = "assets" | "materials" | "approvals" | "costs" | "history";
-type Row = {
+type Row = Partial<MaintenanceProposal> & {
   id: number;
   code: string;
   name: string;
@@ -115,6 +119,7 @@ const tabs: [Tab, string][] = [
   ["history", "Lịch sử nhập / xuất"],
 ];
 const labels: Record<string, string> = {
+  ...proposalLabels,
   NEW: "Mới nhập",
   IN_USE: "Đang sử dụng",
   REPAIRING: "Đang sửa chữa",
@@ -188,8 +193,10 @@ const money = (value?: number | null) =>
 
 export function OperationsWorkspace({
   initialTab = "assets",
+  maintenanceId,
 }: {
   initialTab?: Tab;
+  maintenanceId?: number;
 }) {
   const [tab, setTab] = useState<Tab>(initialTab);
   const [property] = useManagementProperty();
@@ -228,7 +235,11 @@ export function OperationsWorkspace({
   });
   const params = {
     tab,
-    propertyId: property,
+    propertyId: positiveId(property),
+    maintenanceId:
+      tab === "costs" || tab === "approvals"
+        ? positiveId(maintenanceId)
+        : undefined,
     organizationId: organization || undefined,
     roomId: room || undefined,
     keyword,
@@ -295,6 +306,17 @@ export function OperationsWorkspace({
       subtitle="Thiết bị, vật tư và chứng từ sửa chữa theo nhà trọ"
     >
       <div className="min-w-0 space-y-5">
+        {maintenanceId && (
+          <p className="rounded-xl bg-muted p-3 text-sm">
+            Đang lọc theo công việc bảo trì #{maintenanceId}.{" "}
+            <Link
+              className="text-link underline"
+              href={`/admin/maintenance/${maintenanceId}`}
+            >
+              Quay lại chi tiết
+            </Link>
+          </p>
+        )}
         <PageHeader
           title="Tài sản và vận hành"
           description="Theo dõi thiết bị, duyệt đề xuất và đối chiếu chi phí từ công việc sửa chữa."
@@ -525,7 +547,10 @@ export function OperationsWorkspace({
                           {r.property_name}
                           <p className="text-muted-foreground">
                             {r.room_code ??
-                              (r.room_id ? `Phòng #${r.room_id}` : "—")}
+                              options.data?.rooms.find(
+                                (room) => room.id === r.room_id,
+                              )?.code ??
+                              "Chưa ghi nhận phòng"}
                           </p>
                         </td>
                         <td className="max-w-64 p-4 break-words">
@@ -541,7 +566,13 @@ export function OperationsWorkspace({
                             </>
                           ) : (
                             <>
-                              {r.items ?? r.note ?? r.requester ?? "—"}
+                              {tab === "costs" || tab === "approvals" ? (
+                                <ProposalDetails
+                                  row={r as MaintenanceProposal}
+                                />
+                              ) : (
+                                (r.items ?? r.note ?? r.requester ?? "—")
+                              )}
                               {tab === "costs" && r.expense_id && (
                                 <p>Chi phí #{r.expense_id}</p>
                               )}
@@ -570,7 +601,11 @@ export function OperationsWorkspace({
                             <>
                               <p>Dự kiến: {money(r.estimated_cost)}</p>
                               <p>Phát sinh: {money(r.actual_cost)}</p>
-                              <p>Đề xuất: {money(r.amount)}</p>
+                              <p>Đề xuất này: {money(r.amount)}</p>
+                              <p>
+                                Tổng đã duyệt của công việc:{" "}
+                                {money(r.approved_amount)}
+                              </p>
                               <p className="font-semibold">
                                 Thực chi: {money(r.paid_amount)}
                               </p>
@@ -632,18 +667,19 @@ export function OperationsWorkspace({
                                 Nhập kho
                               </button>
                             )}
-                            {((tab === "approvals" && query.data!.canWrite) ||
-                              (tab === "costs" && query.data!.canApprove)) &&
+                            {(tab === "approvals" || tab === "costs") &&
+                              r.can_review &&
                               r.status === "PENDING" && (
                                 <>
                                   <button
                                     className={button}
+                                    disabled={busy || r.can_approve === false}
                                     onClick={() => {
                                       setError("");
                                       setDecision({ row: r, approve: true });
                                     }}
                                   >
-                                    Duyệt
+                                    Phê duyệt
                                   </button>
                                   <button
                                     className={button}
@@ -748,8 +784,9 @@ export function OperationsWorkspace({
             onSave={(reason) =>
               run(
                 () =>
-                  apiClient.post(
-                    `${root}/${tab === "costs" ? "costs" : "material-requests"}/${decision.row.id}/review`,
+                  maintenanceProposalsService.review(
+                    tab === "costs" ? "costs" : "approvals",
+                    decision.row.id,
                     {
                       version: decision.row.version,
                       approve: decision.approve,
