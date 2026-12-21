@@ -1,4 +1,5 @@
 "use client";
+import { invoiceState, invoiceCodeLabel } from "@/lib/invoice-presentation";
 import Link from "next/link";
 import { InvoicePolicyPanel } from "./invoice-policy-panel";
 import { useSearchParams } from "next/navigation";
@@ -53,7 +54,7 @@ export function InvoiceBadge({ status }: { status: string }) {
     <span
       className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${c}`}
     >
-      {labels[status] || status}
+      {invoiceState(status)}
     </span>
   );
 }
@@ -418,7 +419,7 @@ export function InvoiceListPage({ debtOnly = false }: { debtOnly?: boolean }) {
                               href={`/admin/invoices/${i.id}`}
                               className="font-bold text-link"
                             >
-                              {i.invoiceCode}
+                              {invoiceCodeLabel(i.invoiceCode, i.id)}
                             </Link>
                             <div className="mt-1 flex gap-1">
                               {i.automated && (
@@ -494,7 +495,12 @@ export function InvoiceListPage({ debtOnly = false }: { debtOnly?: boolean }) {
                             danger={i.overdueDays > 0}
                           />
                           <td className="px-4 py-3">
-                            <InvoiceBadge status={i.status} />
+                            <span className="flex flex-wrap gap-1">
+                              <InvoiceBadge status={i.status} />
+                              {!!i.pendingProofCount && (
+                                <InvoiceBadge status="PENDING" />
+                              )}
+                            </span>
                           </td>
                           <td className="px-4 py-3">
                             <Link
@@ -517,8 +523,15 @@ export function InvoiceListPage({ debtOnly = false }: { debtOnly?: boolean }) {
                       className="rounded-xl border p-4"
                     >
                       <div className="flex justify-between gap-2">
-                        <strong className="text-link">{i.invoiceCode}</strong>
-                        <InvoiceBadge status={i.status} />
+                        <strong className="text-link">
+                          {invoiceCodeLabel(i.invoiceCode, i.id)}
+                        </strong>
+                        <span className="flex flex-wrap gap-1">
+                          <InvoiceBadge status={i.status} />
+                          {!!i.pendingProofCount && (
+                            <InvoiceBadge status="PENDING" />
+                          )}
+                        </span>
                       </div>
                       <p className="mt-2 text-sm">
                         {i.room.name} · {i.tenant.name}

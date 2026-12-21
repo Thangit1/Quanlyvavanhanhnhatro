@@ -18,12 +18,15 @@ public final class AdminInvoiceResponses {
     public record InvoiceRow(Long id,String invoiceCode,String billingPeriod,Party property,Party room,Party tenant,
             Party contract,LocalDate issueDate,LocalDate dueDate,BigDecimal totalAmount,BigDecimal paidAmount,
             BigDecimal remainingAmount,long overdueDays,String status,Party createdBy,boolean automated,
-            boolean hasAdjustment,long version,LocalDateTime createdAt,java.util.Map<String,BigDecimal> breakdown) {}
+            boolean hasAdjustment,long version,LocalDateTime createdAt,java.util.Map<String,BigDecimal> breakdown,long pendingProofCount) {public InvoiceRow(Long id,String invoiceCode,String billingPeriod,Party property,Party room,Party tenant,
+            Party contract,LocalDate issueDate,LocalDate dueDate,BigDecimal totalAmount,BigDecimal paidAmount,
+            BigDecimal remainingAmount,long overdueDays,String status,Party createdBy,boolean automated,
+            boolean hasAdjustment,long version,LocalDateTime createdAt,java.util.Map<String,BigDecimal> breakdown){this(id,invoiceCode,billingPeriod,property,room,tenant,contract,issueDate,dueDate,totalAmount,paidAmount,remainingAmount,overdueDays,status,createdBy,automated,hasAdjustment,version,createdAt,breakdown,0);}}
     public record Page<T>(List<T> content,int page,int size,long totalElements,int totalPages) {}
     public record Item(Long id,String itemType,String name,String description,BigDecimal quantity,String unit,
             BigDecimal unitPrice,BigDecimal amount,String sourceType,Long sourceId) {}
     public record Payment(Long id,String receiptCode,BigDecimal amount,String paymentMethod,String referenceCode,
-            String note,String status,String receiverName,LocalDateTime paidAt) {}
+            String note,String status,String receiverName,LocalDateTime paidAt,boolean hasReceipt) { public Payment(Long id,String code,BigDecimal amount,String method,String reference,String note,String status,String receiverName,LocalDateTime paidAt){this(id,code,amount,method,reference,note,status,receiverName,paidAt,false);} }
     public record AdjustmentItem(Long id,String code,String type,BigDecimal amount,String reason,String status,
             String requesterName,LocalDateTime createdAt) {}
     public record NotificationItem(Long id,String channel,String recipient,String status,LocalDateTime sentAt,LocalDateTime createdAt) {}

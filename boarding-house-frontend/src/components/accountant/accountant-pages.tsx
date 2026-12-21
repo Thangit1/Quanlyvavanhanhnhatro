@@ -1,4 +1,7 @@
 "use client";
+import { PendingInvoiceProofs } from "@/components/shared/pending-invoice-proofs";
+import { InvoiceDetailPage } from "@/components/admin/invoices/invoice-detail-page";
+import { InvoiceProofPanel } from "@/components/shared/invoice-proof-panel";
 import { FormInput } from "@/components/ui/number-input";
 import { NumberInput } from "@/components/ui/number-input";
 
@@ -235,6 +238,7 @@ export function AccountantDashboardPage() {
           icon={ShieldCheck}
         />
       </div>
+      <PendingInvoiceProofs propertyId={scope.propertyId} />
       <FinancialSummary summary={s} />
       <AccountingPeriodPanel
         propertyId={scope.propertyId}
@@ -450,6 +454,16 @@ export function AccountantDetailPage({ resource }: { resource: string }) {
         text={getApiErrorMessage(query.error)}
       />
     );
+  if (resource === "invoices") return <InvoiceDetailPage id={id} embedded />;
+  if (resource === "payment-proofs")
+    return (
+      <Main
+        title="Đối soát minh chứng thanh toán"
+        subtitle="Chỉ ghi nhận sau khi đối chiếu tiền thực nhận"
+      >
+        <InvoiceProofPanel invoiceId={Number(data.invoice_id)} />
+      </Main>
+    );
   return (
     <Main
       title={String(
@@ -474,34 +488,6 @@ export function AccountantDetailPage({ resource }: { resource: string }) {
             >
               Gửi duyệt phiếu chi
             </Primary>
-          )}
-          {resource === "payment-proofs" && data.status === "PENDING" && (
-            <>
-              <Primary
-                onClick={() =>
-                  run(
-                    "approve",
-                    {
-                      version: 0,
-                      note: "Đã đối chiếu thủ công",
-                      issueReceipt: true,
-                    },
-                    crypto.randomUUID(),
-                  )
-                }
-              >
-                Duyệt
-              </Primary>
-              <button
-                onClick={() => {
-                  const reason = prompt("Lý do từ chối");
-                  if (reason) run("reject", { version: 0, reason });
-                }}
-                className="rounded-xl border border-danger-border px-4 py-2 text-sm font-semibold text-danger"
-              >
-                Từ chối
-              </button>
-            </>
           )}
         </div>
       }

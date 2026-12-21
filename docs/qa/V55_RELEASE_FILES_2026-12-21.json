@@ -1,0 +1,401 @@
+{
+  "sourceRevision": "52836b23318e1887f1a8f1bc05cc64d16866d6f5",
+  "applicationFiles": [
+    {
+      "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/common/validation/FinancialDocumentCodes.java",
+      "change": "new",
+      "sha256": "0782a3618370b388888a1091b2c324a0624922a3d6c3a20de009d8c255f6ce4f"
+    },
+    {
+      "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/controller/AccountantPortalController.java",
+      "change": "modified",
+      "sha256": "57dfa2672d05508d7fb15dce6a16620b9ead9a244cb8b9b60bf7862cebeb5722"
+    },
+    {
+      "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/controller/AdminInvoiceController.java",
+      "change": "modified",
+      "sha256": "52ee91750b49898821944cbfd6d2d602b5b3b9751371d647aa82de04013345ce"
+    },
+    {
+      "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/controller/InvoicePaymentProofController.java",
+      "change": "new",
+      "sha256": "59a86455fe28b51721af3f15241a7be37712dcdf663b8703c4107a14dee9f982"
+    },
+    {
+      "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/controller/TenantInvoiceController.java",
+      "change": "modified",
+      "sha256": "b97de9a467586ea63f5f7006c0d7d6873874c322240958bf6c784f670d00c31c"
+    },
+    {
+      "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/dto/request/accountant/AccountantRequests.java",
+      "change": "modified",
+      "sha256": "2baa37fc204dcce6f257b05c65e472bbd6162c4ee3ec119c5f5a80e10e9de757"
+    },
+    {
+      "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/dto/request/invoice/AdminInvoiceRequests.java",
+      "change": "modified",
+      "sha256": "3f29e9dd65e996060e3557737ba38e424140baa23be8b45f3341c3b9e37546d3"
+    },
+    {
+      "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/dto/response/invoice/AdminInvoiceResponses.java",
+      "change": "modified",
+      "sha256": "40784efde545ddaca8e3abeea71210cc8e893a2446dd40761fb1da3d5be2fc67"
+    },
+    {
+      "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/dto/response/invoice/TenantInvoiceResponses.java",
+      "change": "modified",
+      "sha256": "0fb8cd56dd04204c15444bdce469057661b60a23773fccef04cb2ddf32734254"
+    },
+    {
+      "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/repository/AccountantPortalRepository.java",
+      "change": "modified",
+      "sha256": "4c0100cfd746c3cb33d5e33dc89240fccc5d0cbeaf21ee2d11509ee109299690"
+    },
+    {
+      "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/repository/AdminInvoiceRepository.java",
+      "change": "modified",
+      "sha256": "1357786bcee4fd4f1d170d8530b110829aebb341abde42d800ad205782bcb2a8"
+    },
+    {
+      "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/repository/InvoicePaymentProofRepository.java",
+      "change": "new",
+      "sha256": "4f04a1ba7eac6194256729ef4de42b101f8f6473adbb893a70ff2fae396a70e5"
+    },
+    {
+      "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/repository/TenantInvoiceRepository.java",
+      "change": "modified",
+      "sha256": "f6dd4074975245aafe5633050e94fa5ee50e2f462757b2b290e96b5e12c4bc8b"
+    },
+    {
+      "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/AdminInvoiceService.java",
+      "change": "modified",
+      "sha256": "f8aea9f543fb34c4dbee086a037457612a1a9c9e11d83964154c260a8114751c"
+    },
+    {
+      "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/CommunicationJobs.java",
+      "change": "modified",
+      "sha256": "6945d1e05c3467a34b77b210c67ca48160f4edf2e7e8da881488a86e79f9cc31"
+    },
+    {
+      "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/CommunicationService.java",
+      "change": "modified",
+      "sha256": "c57c96726dda57e1a6ca3f1ef8fad01e0441b2203b40b4d1b1717bd010063165"
+    },
+    {
+      "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/InvoiceDocuments.java",
+      "change": "modified",
+      "sha256": "9057ef341489875487dc55c7a219dd6b26e1eb17438caa60a1003ce2ff1b1584"
+    },
+    {
+      "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/InvoicePaymentProofService.java",
+      "change": "new",
+      "sha256": "4921f4985d91e85caf03f52b9acc13475e5bd7bec4ca7f3ad1a9464d8871d515"
+    },
+    {
+      "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/MonthlyBillingService.java",
+      "change": "modified",
+      "sha256": "528b5602d9477a4d49daf33ecb74a5b238bad5546a743b2e603ee0cfb6c66417"
+    },
+    {
+      "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/TenantInvoiceService.java",
+      "change": "modified",
+      "sha256": "74f1ff82cd3d3faa79be73e1129cda0b5e49efc55f1a73eb0cb9eb2310fc7fad"
+    },
+    {
+      "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/impl/AccountantPortalServiceImpl.java",
+      "change": "modified",
+      "sha256": "883ec9abd97eaf1c8d4af2e73b105e9bebc0caee1f69ccce564036f427d34955"
+    },
+    {
+      "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/impl/AdminInvoiceServiceImpl.java",
+      "change": "modified",
+      "sha256": "c9e06d4a39fca163370d03c7c79da93287db3322802a7cf888ab207e7fbb7856"
+    },
+    {
+      "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/impl/TenantInvoiceServiceImpl.java",
+      "change": "modified",
+      "sha256": "a0c89a6e6c22c85aa6adef9e1d4ef65d82866c3911d918c011b7d852fa2e67b6"
+    },
+    {
+      "path": "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/integration/GatewayPayments.java",
+      "change": "modified",
+      "sha256": "54a457f3f8540d573f2b3ba27a4ce798337e1dd82be3893d5756c3a9f392ed3d"
+    },
+    {
+      "path": "boarding-house-backend/src/main/resources/db/migration/V55__Link_payment_proof_reviews_to_receipts.sql",
+      "change": "new",
+      "sha256": "562da89d26e127b028dfa0ab388a598e3fbc94547721ce319cf80cbc4ac03162"
+    },
+    {
+      "path": "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/AccountantPortalServiceImplTest.java",
+      "change": "modified",
+      "sha256": "8bb4b27ccaabd8f7ea55fae61390e4faea367dae2bc4be6b2ea358cb7e6d01b9"
+    },
+    {
+      "path": "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/DemoRuntime.java",
+      "change": "modified",
+      "sha256": "51152daab7fe7505937328909bd7c7dc78540ddf7977d8f3ac189b1fd6edef64"
+    },
+    {
+      "path": "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/InvoiceProofMigrationMysqlTest.java",
+      "change": "new",
+      "sha256": "71d325868dfe3789ac41cfbbe7591526a69b70e4bbaadc5966067f7cb6b49fa6"
+    },
+    {
+      "path": "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/InvoiceProofMysqlTest.java",
+      "change": "new",
+      "sha256": "e5df7384d0989a6d870115e5ed466ef932542549aca196002a2d48c52ad11efd"
+    },
+    {
+      "path": "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/InvoiceProofWorkflowHttpTest.java",
+      "change": "new",
+      "sha256": "4d33c749e7e358a687e310d1350875cd1537b1eb394c2624d2509535cea1fa8f"
+    },
+    {
+      "path": "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/SystemAcceptanceMysqlTest.java",
+      "change": "modified",
+      "sha256": "7aa87b0771ae3d32423b785527ac2ee230777a8d79932a512850b050e6f75b3c"
+    },
+    {
+      "path": "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/TenantInvoicePaymentServiceImplTest.java",
+      "change": "modified",
+      "sha256": "e7e82057d12235017092cb05ae48959b77eeb20260262948f1ebe889550bbb76"
+    },
+    {
+      "path": "boarding-house-frontend/scripts/invoice-proof-browser-fixture.cjs",
+      "change": "new",
+      "sha256": "f94879d21c2d5eb9fc17b6f6136b72e282779b82e1790f5a94ef2e6c9839b420"
+    },
+    {
+      "path": "boarding-house-frontend/scripts/invoice-reconciliation.test.cjs",
+      "change": "new",
+      "sha256": "b76247c228bd8d43bbbe03a49447fc61c1ce7ef5d9a4c058688aff284800657c"
+    },
+    {
+      "path": "boarding-house-frontend/scripts/invoices-browser.test.cjs",
+      "change": "modified",
+      "sha256": "15c54d97dac4e76cddc12ec1ef467e003f9787ac58df1555f45f37eb1b72efdf"
+    },
+    {
+      "path": "boarding-house-frontend/scripts/monthly-payment-ui.test.cjs",
+      "change": "modified",
+      "sha256": "5c602c28b36e04e2472c81cb9f7bb5933e45443bc2109b202cd8df59a387d67c"
+    },
+    {
+      "path": "boarding-house-frontend/scripts/v55-invoice-live-browser.test.cjs",
+      "change": "new",
+      "sha256": "da3ccf2591d2d7f08ce932d635d62ff09994f53109e633c463e5524eec03bc0f"
+    },
+    {
+      "path": "boarding-house-frontend/src/components/accountant/accountant-pages.tsx",
+      "change": "modified",
+      "sha256": "199081ceee9f25377bd0b7cd9d06fa6e3255ae0168b66a48740606d8566a5fba"
+    },
+    {
+      "path": "boarding-house-frontend/src/components/admin/admin-dashboard.tsx",
+      "change": "modified",
+      "sha256": "e7b940722f5f31adecad71b22e75aaaa337191969415017f049246144a1d03d2"
+    },
+    {
+      "path": "boarding-house-frontend/src/components/admin/invoices/invoice-detail-page.tsx",
+      "change": "modified",
+      "sha256": "2cab56fd9ce422e9b4aad9827541c726bc378938235ba3dec3faa5b3737a6e4a"
+    },
+    {
+      "path": "boarding-house-frontend/src/components/admin/invoices/invoice-form-pages.tsx",
+      "change": "modified",
+      "sha256": "32c6a97c551e6d08519796051b8788bd9ccce502dbe2919d087166bc47ce6013"
+    },
+    {
+      "path": "boarding-house-frontend/src/components/admin/invoices/invoice-list-page.tsx",
+      "change": "modified",
+      "sha256": "9847f2fbc7d4f0755f0c3af8ba8b8c0fff0d33c7989756e71f880192e7f37d03"
+    },
+    {
+      "path": "boarding-house-frontend/src/components/shared/invoice-proof-panel.tsx",
+      "change": "new",
+      "sha256": "f2ca6af19ae6c1927b3566b74e06d397e7d43440352d002fa7ae13a5f752cbc6"
+    },
+    {
+      "path": "boarding-house-frontend/src/components/shared/invoice-timeline.tsx",
+      "change": "new",
+      "sha256": "be405f587970de653351d5de21fd83eb0909ea3e4ac4794f7407f08f6ccae417"
+    },
+    {
+      "path": "boarding-house-frontend/src/components/shared/pending-invoice-proofs.tsx",
+      "change": "new",
+      "sha256": "d614a648c919456236dd33c3b0ef61ea50e6040f722b4f7dd91e625947f8011c"
+    },
+    {
+      "path": "boarding-house-frontend/src/components/shared/private-proof-viewer.tsx",
+      "change": "new",
+      "sha256": "f5fe22909d22fa0203f028255c346171e6a01b5511f82159678e5cac36e4ce77"
+    },
+    {
+      "path": "boarding-house-frontend/src/components/tenant/invoices/invoice-detail-page.tsx",
+      "change": "modified",
+      "sha256": "190e98391ed27bb015b684b4b98f1726739122334d6bda3d908564bb6b8ef30b"
+    },
+    {
+      "path": "boarding-house-frontend/src/components/tenant/invoices/invoice-list-page.tsx",
+      "change": "modified",
+      "sha256": "3d85eb501465194eff2089a03682471134cb55e4b9d8f97ddb28622a31ce6887"
+    },
+    {
+      "path": "boarding-house-frontend/src/components/tenant/invoices/invoice-payment-page.tsx",
+      "change": "modified",
+      "sha256": "8663649811398b0cf7f853da865cd81391522d944a2f5432c9c2b4ffecbb63bc"
+    },
+    {
+      "path": "boarding-house-frontend/src/components/tenant/invoices/invoice-ui.tsx",
+      "change": "modified",
+      "sha256": "e080d3a4d7af813e757528e8d066b9ec5e56536d4781785795f9eb54093d7481"
+    },
+    {
+      "path": "boarding-house-frontend/src/components/tenant/invoices/payment-proof-form.tsx",
+      "change": "new",
+      "sha256": "cc2f4b7777985152e5adf08340caee7cb7c28b60620f3103edc510e8392054b3"
+    },
+    {
+      "path": "boarding-house-frontend/src/components/tenant/invoices/payment-proof-history.tsx",
+      "change": "new",
+      "sha256": "5c6b1332787dbd780ef8f50880e27b866969aab33d9789c3c11049585ce14737"
+    },
+    {
+      "path": "boarding-house-frontend/src/hooks/use-accountant.ts",
+      "change": "modified",
+      "sha256": "f151c5874af9c467d633616c1356224be77650983ead6963fbc1bbab860f1236"
+    },
+    {
+      "path": "boarding-house-frontend/src/hooks/use-admin-invoices.ts",
+      "change": "modified",
+      "sha256": "32276cbb118bfce72db8d2d31bcd52fee7851b3de01806e92ff33c06f850fbb5"
+    },
+    {
+      "path": "boarding-house-frontend/src/hooks/use-invoice-proofs.ts",
+      "change": "new",
+      "sha256": "b5c9fd6f4562f697e896421ef31a891b3df1f5d97f879521767d7a7c06773507"
+    },
+    {
+      "path": "boarding-house-frontend/src/hooks/use-tenant-invoices.ts",
+      "change": "modified",
+      "sha256": "03f971991882d445a4f88b26fa7d1645e6c54e7c9ba082ae739f7c7d65c06dd2"
+    },
+    {
+      "path": "boarding-house-frontend/src/lib/invoice-presentation.ts",
+      "change": "new",
+      "sha256": "210a538094f7fe117cd0a61a98a867ce845c721e6cd876172a1dcbc0a13102c8"
+    },
+    {
+      "path": "boarding-house-frontend/src/services/admin-invoice.service.ts",
+      "change": "modified",
+      "sha256": "3d0b28a95aa423901101e6520e27f4ef269c72ed3b4f9ef6a4d826dc6c41a16b"
+    },
+    {
+      "path": "boarding-house-frontend/src/services/invoice-proof.service.ts",
+      "change": "new",
+      "sha256": "895a5fb7bd3231f3ae5df9fa06357dde1a6d924dcf80bdd9115015997fff39b5"
+    },
+    {
+      "path": "boarding-house-frontend/src/services/tenant-invoice.service.ts",
+      "change": "modified",
+      "sha256": "8777d64ef66cf0e2c9f39fe7776cbeece5155fef32074d3ae0d979af4d774d22"
+    },
+    {
+      "path": "boarding-house-frontend/src/types/admin-invoice.ts",
+      "change": "modified",
+      "sha256": "72ba292fce5bc36425775a9cdf48d1e6f94f7ddcf17e651bdeec3d7432bab88f"
+    },
+    {
+      "path": "boarding-house-frontend/src/types/invoice-proof.ts",
+      "change": "new",
+      "sha256": "6aa1c60fd22efc615b47961930f2d170c6eabe6ee68e9c2f67fbc5779b5bc635"
+    },
+    {
+      "path": "boarding-house-frontend/src/types/tenant-invoice.ts",
+      "change": "modified",
+      "sha256": "acb9cfc5e3a6c47cc1aac9548873fe10b14450b6d5ee994d4071b4a32e1f0ca9"
+    }
+  ],
+  "commitAllowlist": [
+    "boarding-house-backend/src/main/java/com/thangit/boardinghouse/common/validation/FinancialDocumentCodes.java",
+    "boarding-house-backend/src/main/java/com/thangit/boardinghouse/controller/AccountantPortalController.java",
+    "boarding-house-backend/src/main/java/com/thangit/boardinghouse/controller/AdminInvoiceController.java",
+    "boarding-house-backend/src/main/java/com/thangit/boardinghouse/controller/InvoicePaymentProofController.java",
+    "boarding-house-backend/src/main/java/com/thangit/boardinghouse/controller/TenantInvoiceController.java",
+    "boarding-house-backend/src/main/java/com/thangit/boardinghouse/dto/request/accountant/AccountantRequests.java",
+    "boarding-house-backend/src/main/java/com/thangit/boardinghouse/dto/request/invoice/AdminInvoiceRequests.java",
+    "boarding-house-backend/src/main/java/com/thangit/boardinghouse/dto/response/invoice/AdminInvoiceResponses.java",
+    "boarding-house-backend/src/main/java/com/thangit/boardinghouse/dto/response/invoice/TenantInvoiceResponses.java",
+    "boarding-house-backend/src/main/java/com/thangit/boardinghouse/repository/AccountantPortalRepository.java",
+    "boarding-house-backend/src/main/java/com/thangit/boardinghouse/repository/AdminInvoiceRepository.java",
+    "boarding-house-backend/src/main/java/com/thangit/boardinghouse/repository/InvoicePaymentProofRepository.java",
+    "boarding-house-backend/src/main/java/com/thangit/boardinghouse/repository/TenantInvoiceRepository.java",
+    "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/AdminInvoiceService.java",
+    "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/CommunicationJobs.java",
+    "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/CommunicationService.java",
+    "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/InvoiceDocuments.java",
+    "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/InvoicePaymentProofService.java",
+    "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/MonthlyBillingService.java",
+    "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/TenantInvoiceService.java",
+    "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/impl/AccountantPortalServiceImpl.java",
+    "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/impl/AdminInvoiceServiceImpl.java",
+    "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/impl/TenantInvoiceServiceImpl.java",
+    "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/integration/GatewayPayments.java",
+    "boarding-house-backend/src/main/resources/db/migration/V55__Link_payment_proof_reviews_to_receipts.sql",
+    "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/AccountantPortalServiceImplTest.java",
+    "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/DemoRuntime.java",
+    "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/InvoiceProofMigrationMysqlTest.java",
+    "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/InvoiceProofMysqlTest.java",
+    "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/InvoiceProofWorkflowHttpTest.java",
+    "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/SystemAcceptanceMysqlTest.java",
+    "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/TenantInvoicePaymentServiceImplTest.java",
+    "boarding-house-frontend/scripts/invoice-proof-browser-fixture.cjs",
+    "boarding-house-frontend/scripts/invoice-reconciliation.test.cjs",
+    "boarding-house-frontend/scripts/invoices-browser.test.cjs",
+    "boarding-house-frontend/scripts/monthly-payment-ui.test.cjs",
+    "boarding-house-frontend/scripts/v55-invoice-live-browser.test.cjs",
+    "boarding-house-frontend/src/components/accountant/accountant-pages.tsx",
+    "boarding-house-frontend/src/components/admin/admin-dashboard.tsx",
+    "boarding-house-frontend/src/components/admin/invoices/invoice-detail-page.tsx",
+    "boarding-house-frontend/src/components/admin/invoices/invoice-form-pages.tsx",
+    "boarding-house-frontend/src/components/admin/invoices/invoice-list-page.tsx",
+    "boarding-house-frontend/src/components/shared/invoice-proof-panel.tsx",
+    "boarding-house-frontend/src/components/shared/invoice-timeline.tsx",
+    "boarding-house-frontend/src/components/shared/pending-invoice-proofs.tsx",
+    "boarding-house-frontend/src/components/shared/private-proof-viewer.tsx",
+    "boarding-house-frontend/src/components/tenant/invoices/invoice-detail-page.tsx",
+    "boarding-house-frontend/src/components/tenant/invoices/invoice-list-page.tsx",
+    "boarding-house-frontend/src/components/tenant/invoices/invoice-payment-page.tsx",
+    "boarding-house-frontend/src/components/tenant/invoices/invoice-ui.tsx",
+    "boarding-house-frontend/src/components/tenant/invoices/payment-proof-form.tsx",
+    "boarding-house-frontend/src/components/tenant/invoices/payment-proof-history.tsx",
+    "boarding-house-frontend/src/hooks/use-accountant.ts",
+    "boarding-house-frontend/src/hooks/use-admin-invoices.ts",
+    "boarding-house-frontend/src/hooks/use-invoice-proofs.ts",
+    "boarding-house-frontend/src/hooks/use-tenant-invoices.ts",
+    "boarding-house-frontend/src/lib/invoice-presentation.ts",
+    "boarding-house-frontend/src/services/admin-invoice.service.ts",
+    "boarding-house-frontend/src/services/invoice-proof.service.ts",
+    "boarding-house-frontend/src/services/tenant-invoice.service.ts",
+    "boarding-house-frontend/src/types/admin-invoice.ts",
+    "boarding-house-frontend/src/types/invoice-proof.ts",
+    "boarding-house-frontend/src/types/tenant-invoice.ts",
+    "docs/qa/QA_INVOICE_RECONCILIATION_2026-12-20.md",
+    "docs/qa/RUNBOOK_INVOICE_RECONCILIATION_V55.md",
+    "docs/qa/QA_V55_READINESS_2026-12-21.md",
+    "docs/qa/V55_RELEASE_FILES_2026-12-21.json"
+  ],
+  "memoryFilesHunksOnly": [
+    "docs/bo-nho/ke-hoach.md",
+    "docs/bo-nho/dang-lam.md"
+  ],
+  "excluded": [
+    ".env and real credentials",
+    "test-data, database dumps/datadirs/profiles",
+    "build outputs and rollback workspaces",
+    "unrelated preexisting QA documents and tatus"
+  ],
+  "staged": false,
+  "committed": false
+}

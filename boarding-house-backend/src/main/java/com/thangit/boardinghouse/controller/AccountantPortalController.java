@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/accountant")
 public class AccountantPortalController {
     @org.springframework.beans.factory.annotation.Autowired private com.thangit.boardinghouse.service.PaymentTransactionService transactions;
+    @org.springframework.beans.factory.annotation.Autowired private com.thangit.boardinghouse.service.InvoicePaymentProofService proofWorkflow;
+    @GetMapping("/payment-proofs/{id}") public ApiResponse<Map<String,Object>> proof(@AuthenticationPrincipal AuthenticatedUser p,@PathVariable long id){return ok("Đã lấy chi tiết minh chứng.",proofWorkflow.detail(p,id));}
     private final AccountantPortalService service;
     public AccountantPortalController(AccountantPortalService service){this.service=service;}
 

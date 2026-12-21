@@ -125,5 +125,5 @@ class TenantInvoicePaymentServiceImplTest {
     }
 
     private Map<String,Object> payableInvoice(){Map<String,Object> invoice=new HashMap<>();invoice.put("id",8L);invoice.put("owner_id",1L);invoice.put("status","ISSUED");invoice.put("remaining_amount",new BigDecimal("500000"));invoice.put("due_date",LocalDate.now().plusDays(5));return invoice;}
-    private MockMultipartFile png(){return new MockMultipartFile("file","proof.png","image/png",new byte[]{(byte)0x89,'P','N','G',13,10,26,10});}
+    private MockMultipartFile png(){try{var bytes=new java.io.ByteArrayOutputStream();javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(3,3,java.awt.image.BufferedImage.TYPE_INT_RGB),"png",bytes);return new MockMultipartFile("file","proof.png","image/png",bytes.toByteArray());}catch(java.io.IOException e){throw new IllegalStateException(e);}}
 }

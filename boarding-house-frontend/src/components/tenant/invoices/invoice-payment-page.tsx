@@ -1,16 +1,16 @@
 "use client";
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { PaymentProofForm as ProofForm } from "./payment-proof-form";
+import { PaymentProofHistory } from "./payment-proof-history";
 import {
   ArrowLeft,
   Banknote,
   Check,
   CheckCircle2,
-  ChevronDown,
   Copy,
   CreditCard,
   Landmark,
-  Upload,
   Wallet,
 } from "lucide-react";
 import { useAuth } from "@/providers/auth-provider";
@@ -31,11 +31,6 @@ import { VietQrPanel } from "./vietqr-panel";
 import { GatewayCheckout } from "./gateway-checkout";
 import { MOMO_MOCK_LABEL } from "./momo-mock-checkout";
 
-function nowLocal() {
-  const d = new Date(),
-    pad = (x: number) => String(x).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
 const date = (value?: string) =>
   value ? new Date(value).toLocaleDateString("vi-VN") : "—";
 
@@ -189,6 +184,12 @@ export function InvoicePaymentPage({ invoiceId }: { invoiceId: number }) {
         </div>
       </section>
 
+      {d.paymentProofs?.length > 0 && (
+        <section className="surface-card p-4">
+          <h2 className="mb-3 font-bold">Minh chứng và kết quả đối soát</h2>
+          <PaymentProofHistory proofs={d.paymentProofs} />
+        </section>
+      )}
       {!options.length ? (
         <p className="rounded-xl bg-warning-muted p-4 text-warning">
           Chủ nhà chưa bật cách thanh toán nào. Vui lòng liên hệ chủ nhà hoặc
@@ -209,6 +210,11 @@ export function InvoicePaymentPage({ invoiceId }: { invoiceId: number }) {
                     key={o.code}
                     role="radio"
                     aria-checked={on}
+                    disabled={
+                      !on &&
+                      (pendingGateway.data?.status === "PENDING" ||
+                        d.paymentProofs?.some((p) => p.status === "PENDING"))
+                    }
                     onClick={() => setPicked(o.code)}
                     className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-colors ${on ? "border-primary bg-accent" : "border-border bg-card hover:bg-muted"}`}
                   >
@@ -416,140 +422,5 @@ function Row({
         )}
       </dd>
     </div>
-  );
-}
-
-/** Gửi ảnh biên lai sau khi đã chuyển khoản — thu gọn mặc định để trang không rối. */
-function ProofForm({
-  invoiceId,
-  sessionId,
-  amount,
-}: {
-  invoiceId: number;
-  sessionId: number;
-  amount: number;
-}) {
-  const actions = useInvoiceActions(invoiceId);
-  const { user } = useAuth();
-  const active = useActivePaymentSession(
-    user?.activeRole === "TENANT",
-    invoiceId,
-  );
-  const [open, setOpen] = useState(false);
-  const [file, setFile] = useState<File>();
-  const [at, setAt] = useState(nowLocal());
-  const [bankName, setBankName] = useState("");
-  const [reference, setReference] = useState("");
-  const [note, setNote] = useState("");
-  const [message, setMessage] = useState("");
-
-  async function submit() {
-    if (!file || !at || !reference.trim()) return;
-    setMessage("");
-    try {
-      await actions.proof.mutateAsync({
-        sessionId,
-        amount,
-        transferredAt: at,
-        bankName,
-        transactionReference: reference,
-        note,
-        file,
-      });
-      setFile(undefined);
-      await active.refetch();
-    } catch (failure) {
-      setMessage(apiErrorMessage(failure, "Không gửi được minh chứng."));
-    }
-  }
-
-  return (
-    <div className="rounded-xl border border-border">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-3 p-4 text-left font-semibold"
-      >
-        Đã chuyển khoản xong? Gửi ảnh biên lai để chủ nhà xác nhận nhanh hơn
-        <ChevronDown
-          className={`size-5 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
-        />
-      </button>
-      {open && (
-        <div className="space-y-4 border-t border-border p-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field
-              label="Mã giao dịch ngân hàng *"
-              value={reference}
-              onChange={setReference}
-            />
-            <Field
-              label="Thời gian chuyển"
-              type="datetime-local"
-              value={at}
-              onChange={setAt}
-            />
-            <Field
-              label="Chuyển từ ngân hàng"
-              value={bankName}
-              onChange={setBankName}
-            />
-            <Field label="Ghi chú" value={note} onChange={setNote} />
-          </div>
-          <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-input bg-muted p-4 text-sm text-link">
-            <Upload className="size-5" />
-            <span className="min-w-0 break-all">
-              {file?.name ??
-                "Chọn ảnh biên lai (JPG, PNG, WEBP, PDF — tối đa 5 MB)"}
-            </span>
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp,application/pdf"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f && f.size <= 5 * 1024 * 1024) setFile(f);
-                else if (f) setMessage("Tệp không được vượt quá 5 MB.");
-              }}
-            />
-          </label>
-          {message && <p className="text-sm text-danger">{message}</p>}
-          <button
-            disabled={
-              !file || !at || !reference.trim() || actions.proof.isPending
-            }
-            onClick={() => void submit()}
-            className="min-h-11 rounded-xl bg-primary px-5 font-bold text-white hover:bg-primary-hover disabled:opacity-50"
-          >
-            Gửi minh chứng
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Field({
-  label,
-  type = "text",
-  value,
-  onChange,
-}: {
-  label: string;
-  type?: string;
-  value: string;
-  onChange: (v: string) => void;
-}) {
-  return (
-    <label className="text-sm font-semibold">
-      {label}
-      <input
-        type={type}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="mt-1 block min-h-11 w-full rounded-xl border border-input bg-card px-3 font-normal"
-      />
-    </label>
   );
 }

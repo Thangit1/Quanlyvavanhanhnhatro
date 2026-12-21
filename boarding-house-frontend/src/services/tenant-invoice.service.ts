@@ -77,17 +77,32 @@ export const tenantInvoiceService = {
       transactionReference?: string;
       note?: string;
       file: File;
+      idempotencyKey?: string;
+      onProgress?: (percent: number) => void;
     },
   ) => {
+    const { idempotencyKey, onProgress, ...fields } = payload;
     const f = new FormData();
-    Object.entries(payload).forEach(([k, v]) => {
+    Object.entries(fields).forEach(([k, v]) => {
       if (v !== undefined) f.append(k, v instanceof File ? v : String(v));
     });
     return (
       await apiClient.post<ApiEnvelope<PaymentProof>>(
         `/tenant/invoices/${id}/payment-proofs`,
         f,
-        { headers: { "Content-Type": "multipart/form-data" } },
+        {
+          headers: {
+            "Content-Type": undefined,
+            ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
+          },
+          onUploadProgress: (e) =>
+            onProgress?.(
+              Math.min(
+                100,
+                Math.round((e.loaded / (e.total ?? payload.file.size)) * 100),
+              ),
+            ),
+        },
       )
     ).data.data;
   },

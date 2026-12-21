@@ -11,6 +11,7 @@ export const useInvoiceSummary = (enabled: boolean) =>
     queryFn: ({ signal }) => tenantInvoiceService.summary(signal),
     enabled,
     retry: 1,
+    refetchInterval: 10000,
   });
 export const useTenantInvoices = (enabled: boolean, q: InvoiceQuery) =>
   useQuery({
@@ -18,6 +19,7 @@ export const useTenantInvoices = (enabled: boolean, q: InvoiceQuery) =>
     queryFn: ({ signal }) => tenantInvoiceService.list(q, signal),
     enabled,
     retry: 1,
+    refetchInterval: 10000,
   });
 export const useTenantInvoice = (enabled: boolean, id: number) =>
   useQuery({
@@ -25,14 +27,11 @@ export const useTenantInvoice = (enabled: boolean, id: number) =>
     queryFn: ({ signal }) => tenantInvoiceService.detail(id, signal),
     enabled: enabled && id > 0,
     retry: 1,
+    refetchInterval: 10000,
   });
 export function useInvoiceActions(id: number) {
   const qc = useQueryClient();
-  const refresh = () => {
-    void qc.invalidateQueries({ queryKey: ["tenant-invoice", id] });
-    void qc.invalidateQueries({ queryKey: ["tenant-invoices"] });
-    void qc.invalidateQueries({ queryKey: ["tenant-invoice-summary"] });
-  };
+  const refresh = () => qc.invalidateQueries();
   return {
     session: useMutation({
       mutationFn: (p: {
@@ -63,8 +62,8 @@ export const useActivePaymentSession = (enabled: boolean, id: number) =>
     queryKey: ["tenant-payment-session", id],
     queryFn: ({ signal }) => tenantInvoiceService.activeSession(id, signal),
     enabled: enabled && id > 0,
-    refetchInterval: 10000,
     retry: 1,
+    refetchInterval: 10000,
   });
 export const useTenantPayments = (enabled: boolean, page: number) =>
   useQuery({
@@ -72,4 +71,5 @@ export const useTenantPayments = (enabled: boolean, page: number) =>
     queryFn: ({ signal }) => tenantInvoiceService.payments(page, 10, signal),
     enabled,
     retry: 1,
+    refetchInterval: 10000,
   });

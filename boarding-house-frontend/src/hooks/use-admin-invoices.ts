@@ -28,6 +28,7 @@ export function useInvoiceDetail(id: number) {
     queryKey: ["admin-invoice", id],
     queryFn: ({ signal }) => adminInvoiceService.detail(id, signal),
     enabled: id > 0,
+    refetchInterval: 10000,
   });
 }
 export function useInvoiceMutations(id?: number) {
@@ -36,6 +37,20 @@ export function useInvoiceMutations(id?: number) {
     await qc.invalidateQueries();
   };
   return {
+    previewInvoice: useMutation({
+      mutationFn: ({
+        payload,
+        signal,
+      }: {
+        payload: InvoicePayload;
+        signal?: AbortSignal;
+      }) => adminInvoiceService.preview(payload, signal),
+    }),
+    recalculate: useMutation({
+      mutationFn: (payload: Record<string, unknown>) =>
+        adminInvoiceService.recalculate(id!, payload),
+      onSuccess: refresh,
+    }),
     create: useMutation({
       mutationFn: (p: InvoicePayload) => adminInvoiceService.create(p),
       onSuccess: refresh,

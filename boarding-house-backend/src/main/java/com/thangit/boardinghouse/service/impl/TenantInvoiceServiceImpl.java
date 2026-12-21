@@ -45,6 +45,7 @@ public class TenantInvoiceServiceImpl implements TenantInvoiceService {
         // A competing request may have committed while this request waited for the invoice lock.
         PaymentSession prior=repository.session(p.id(),key.trim()).orElse(null);
         if(prior!=null){if(prior.invoiceId()!=invoiceId||prior.amount().compareTo(request.amount())!=0||!prior.paymentMethod().equals(request.paymentMethod()))throw conflict("IDEMPOTENCY_KEY_REUSED","Khóa chống gửi trùng đã được dùng với nội dung thanh toán khác.");if("AWAITING_TRANSFER".equals(prior.status())&&prior.amount().compareTo(money(i,"remaining_amount"))!=0)throw conflict("PAYMENT_SESSION_BALANCE_CHANGED","Số dư đã thay đổi. Vui lòng tạo phiên thanh toán mới.");return prior;}
+        if(repository.pendingProof(invoiceId)||repository.pendingGateway(invoiceId))throw conflict("PAYMENT_ALREADY_PENDING","Có minh chứng hoặc giao dịch online đang chờ đối soát. Không chuyển thêm cho cùng khoản tiền.");
         assertPayable(i,request.amount());
         if(request.amount().compareTo(money(i,"remaining_amount"))!=0)throw bad("PARTIAL_PAYMENT_DISABLED","Vui lòng thanh toán toàn bộ số tiền còn lại.");
         repository.expireUnsubmittedSessions(invoiceId);
@@ -67,19 +68,34 @@ public class TenantInvoiceServiceImpl implements TenantInvoiceService {
     }
 
     @Override @Transactional public Proof submitProof(AuthenticatedUser p,long invoiceId,Long sessionId,BigDecimal amount,LocalDateTime at,
-            String bank,String reference,String note,MultipartFile file){tenant(p);Map<String,Object> i=owned(p,invoiceId,true);assertPayable(i,amount);
+            String bank,String reference,String note,MultipartFile file){return submitProof(p,invoiceId,sessionId,amount,at,bank,reference,note,file,null);}
+    @Override @Transactional public Proof submitProof(AuthenticatedUser p,long invoiceId,Long sessionId,BigDecimal amount,LocalDateTime at,
+            String bank,String reference,String note,MultipartFile file,String key){tenant(p);Map<String,Object> i=owned(p,invoiceId,true);
+        if(key!=null&&(key.isBlank()||key.length()>100))throw bad("IDEMPOTENCY_KEY_REQUIRED","Khóa gửi minh chứng không hợp lệ.");
+        com.thangit.boardinghouse.service.InvoicePaymentRules.requireAmount(amount);
+        if(bank!=null&&bank.length()>150||reference!=null&&reference.length()>100||note!=null&&note.length()>500)throw bad("PROOF_TEXT_TOO_LONG","Thông tin chuyển khoản vượt độ dài cho phép.");
+        validateFile(file);byte[] bytes;try{bytes=file.getBytes();}catch(IOException e){throw bad("PROOF_READ_FAILED","Không thể đọc tệp minh chứng.");}
+        String mime=detectedMime(bytes);if(mime==null)throw bad("PROOF_TYPE_INVALID","Chỉ chấp nhận JPG, PNG, WEBP hoặc PDF hợp lệ.");
+        if(mime.startsWith("image/"))new com.thangit.boardinghouse.service.PropertyImageStorage("unused-private-proof-validator").validateEvidence(file);
+        else if(!"application/pdf".equals(file.getContentType())||!safeName(file.getOriginalFilename()).toLowerCase(java.util.Locale.ROOT).endsWith(".pdf"))throw bad("PROOF_TYPE_INVALID","Định dạng minh chứng PDF không hợp lệ.");
+        String fileHash;try{fileHash=java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));}catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
+        String fingerprint=com.thangit.boardinghouse.service.CommunicationService.hash(invoiceId+"|"+p.id()+"|"+sessionId+"|"+amount.stripTrailingZeros().toPlainString()+"|"+at+"|"+(reference==null?"":reference.trim().toUpperCase(java.util.Locale.ROOT))+"|"+fileHash);
+        if(key!=null){var prior=repository.proofSubmission(p.id(),key.trim()).orElse(null);if(prior!=null){if(!fingerprint.equals(prior.get("submission_fingerprint"))||((Number)prior.get("invoice_id")).longValue()!=invoiceId)throw conflict("IDEMPOTENCY_KEY_REUSED","Khóa gửi đã được dùng với minh chứng khác.");long proofId=((Number)prior.get("id")).longValue();return repository.proofs(invoiceId).stream().filter(x->x.id()==proofId).findFirst().orElseThrow();}}
+        if(repository.repeatedProof(invoiceId,fingerprint))throw conflict("PAYMENT_PROOF_DUPLICATE","Minh chứng này đã được gửi, vui lòng chờ đối soát.");
+        if(repository.pendingGateway(invoiceId))throw conflict("PAYMENT_ALREADY_PENDING","Giao dịch online đang chờ xác nhận. Hãy đối soát trước khi gửi thêm minh chứng chuyển khoản.");
+        assertPayable(i,amount);
         if(amount.compareTo(money(i,"remaining_amount"))!=0)throw bad("PARTIAL_PAYMENT_DISABLED","Vui lòng gửi minh chứng cho toàn bộ số tiền còn lại.");
         com.thangit.boardinghouse.service.InvoicePaymentRules.requireReceipt(amount,"BANK_TRANSFER",at,reference);
         if(at==null||at.isAfter(com.thangit.boardinghouse.service.BusinessTime.now().plusMinutes(5)))throw bad("TRANSFER_TIME_INVALID","Thời gian chuyển khoản không hợp lệ.");
-        validateFile(file);byte[] bytes;try{bytes=file.getBytes();}catch(IOException e){throw bad("PROOF_READ_FAILED","Không thể đọc tệp minh chứng.");}
-        String mime=detectedMime(bytes);if(mime==null)throw bad("PROOF_TYPE_INVALID","Chỉ chấp nhận JPG, PNG, WEBP hoặc PDF hợp lệ.");
         if(sessionId!=null){PaymentSession s=repository.sessionById(p.id(),invoiceId,sessionId).orElseThrow(()->bad("PAYMENT_SESSION_INVALID","Phiên thanh toán không hợp lệ."));
             if(s.expiresAt().isBefore(com.thangit.boardinghouse.service.BusinessTime.now())||!"AWAITING_TRANSFER".equals(s.status()))throw bad("PAYMENT_SESSION_EXPIRED","Phiên thanh toán đã hết hạn hoặc không còn hiệu lực.");
             if(!"BANK_TRANSFER".equals(s.paymentMethod())||s.amount().compareTo(amount)!=0)throw bad("PAYMENT_SESSION_MISMATCH","Minh chứng không khớp với phiên thanh toán.");
             if(repository.proofExistsForSession(sessionId))throw conflict("PAYMENT_PROOF_DUPLICATE","Phiên thanh toán đã có minh chứng đang chờ hoặc đã được duyệt.");}
         if(reference!=null&&!reference.isBlank()&&repository.proofReferenceExists(p.id(),invoiceId,reference))throw conflict("PAYMENT_PROOF_REFERENCE_DUPLICATE","Mã giao dịch này đã được gửi cho hóa đơn.");
         long id=repository.createProof(sessionId,invoiceId,p.id(),amount,at,bank,reference,safeName(file.getOriginalFilename()),mime,bytes,note);
+        repository.proofMetadata(id,key==null?null:key.trim(),fingerprint,fileHash);
         repository.history(invoiceId,"PAYMENT_PROOF_SUBMITTED",String.valueOf(i.get("status")),p.id());
+        repository.notifyProof(id);
         return repository.proofs(invoiceId).stream().filter(x->x.id()==id).findFirst().orElseThrow();
     }
 

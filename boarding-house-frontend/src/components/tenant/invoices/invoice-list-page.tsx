@@ -1,4 +1,5 @@
 "use client";
+import { invoiceCodeLabel } from "@/lib/invoice-presentation";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -122,9 +123,14 @@ export function InvoiceListPage() {
                   <div className="flex items-center gap-2">
                     <FileText className="size-5 text-link" />
                     <h2 className="font-bold text-foreground">
-                      {x.invoiceCode}
+                      {invoiceCodeLabel(x.invoiceCode, x.id)}
                     </h2>
-                    <InvoiceBadge status={x.status} />
+                    <span className="flex flex-wrap gap-1">
+                      <InvoiceBadge status={x.status} />
+                      {!!x.pendingProofCount && (
+                        <InvoiceBadge status="PENDING" />
+                      )}
+                    </span>
                   </div>
                   <p className="mt-2 text-sm text-muted-foreground">
                     {x.propertyName} · Phòng {x.roomCode} · Kỳ {x.billingPeriod}

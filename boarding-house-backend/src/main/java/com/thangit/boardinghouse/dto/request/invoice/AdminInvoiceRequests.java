@@ -22,9 +22,11 @@ public final class AdminInvoiceRequests {
             @NotNull LocalDate periodStartDate,@NotNull LocalDate periodEndDate,
             LocalDate issueDate,@NotNull LocalDate dueDate,@Valid List<AdditionalItem> additionalItems,
             @DecimalMin("0.0") BigDecimal discountAmount,boolean includePreviousDebt,
-            @Size(max=1000) String note,@NotBlank @Pattern(regexp="SAVE_DRAFT|ISSUE") String action,Long version,LocalDate paymentAvailableFrom) {
-        public SaveInvoice(Long roomId,Long contractId,String billingPeriod,LocalDate periodStartDate,LocalDate periodEndDate,LocalDate issueDate,LocalDate dueDate,List<AdditionalItem> additionalItems,BigDecimal discountAmount,boolean includePreviousDebt,String note,String action,Long version){this(roomId,contractId,billingPeriod,periodStartDate,periodEndDate,issueDate,dueDate,additionalItems,discountAmount,includePreviousDebt,note,action,version,null);}
+            @Size(max=1000) String note,@NotBlank @Pattern(regexp="SAVE_DRAFT|ISSUE") String action,Long version,LocalDate paymentAvailableFrom,@Size(max=64) String calculationHash) {
+        public SaveInvoice(Long roomId,Long contractId,String billingPeriod,LocalDate periodStartDate,LocalDate periodEndDate,LocalDate issueDate,LocalDate dueDate,List<AdditionalItem> additionalItems,BigDecimal discountAmount,boolean includePreviousDebt,String note,String action,Long version){this(roomId,contractId,billingPeriod,periodStartDate,periodEndDate,issueDate,dueDate,additionalItems,discountAmount,includePreviousDebt,note,action,version,null,null);}
+        public SaveInvoice(Long roomId,Long contractId,String billingPeriod,LocalDate periodStartDate,LocalDate periodEndDate,LocalDate issueDate,LocalDate dueDate,List<AdditionalItem> additionalItems,BigDecimal discountAmount,boolean includePreviousDebt,String note,String action,Long version,LocalDate paymentAvailableFrom){this(roomId,contractId,billingPeriod,periodStartDate,periodEndDate,issueDate,dueDate,additionalItems,discountAmount,includePreviousDebt,note,action,version,paymentAvailableFrom,null);}
     }
+        // Existing callers keep their date policy; the new UI also supplies the preview hash.
     public record BulkInvoice(@NotNull Long propertyId,
             @NotBlank @Pattern(regexp="^\\d{4}-(0[1-9]|1[0-2])$") String billingPeriod,
             @NotNull LocalDate issueDate,@NotNull LocalDate dueDate,List<Long> roomIds,

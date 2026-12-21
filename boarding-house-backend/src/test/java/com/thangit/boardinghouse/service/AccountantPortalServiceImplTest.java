@@ -23,7 +23,8 @@ class AccountantPortalServiceImplTest {
     private AccountantPortalServiceImpl service;
     private final AuthenticatedUser accountant=new AuthenticatedUser(5L,"accountant@example.com",RoleCode.ACCOUNTANT);
 
-    @BeforeEach void setUp(){service=new AccountantPortalServiceImpl(repository);lenient().when(repository.profileExists(5L)).thenReturn(true);lenient().when(repository.allowPartial(anyLong())).thenReturn(true);}
+    @Mock InvoicePaymentProofService proofs;
+    @BeforeEach void setUp(){service=new AccountantPortalServiceImpl(repository);service.setProofWorkflow(proofs);lenient().when(repository.profileExists(5L)).thenReturn(true);lenient().when(repository.allowPartial(anyLong())).thenReturn(true);}
 
     @Test void ownerCannotUseDedicatedAccountantPortal(){
         AuthException error=assertThrows(AuthException.class,()->service.dashboard(new AuthenticatedUser(1L,"owner@example.com",RoleCode.OWNER),null,"2026-08"));
@@ -181,28 +182,17 @@ class AccountantPortalServiceImplTest {
         verify(repository,never()).reverseInvoice(anyLong(),any());
     }
 
-    @Test void rejectingProofDoesNotChangeInvoiceDebt(){
-        when(repository.permission(5L,"can_review_proof")).thenReturn(true);
-        Map<String,Object> proof=new HashMap<>();proof.put("id",71L);proof.put("property_id",3L);proof.put("tenant_id",12L);proof.put("status","PENDING");
-        when(repository.proof(5L,71L,true)).thenReturn(Optional.of(proof));
-        when(repository.rejectProof(71L,5L,"Không thấy tiền vào tài khoản")).thenReturn(1);
-        when(repository.proof(5L,71L,false)).thenReturn(Optional.of(Map.of("id",71L,"status","REJECTED")));
-
-        service.rejectProof(accountant,71L,new Reason("Không thấy tiền vào tài khoản",0L));
-
+    @Test void rejectingProofDelegatesToSharedWorkflowWithoutWritingAnotherLedger(){
+        var request=new Reason("Không thấy tiền vào tài khoản",0);
+        when(proofs.reject(accountant,71L,null,request)).thenReturn(Map.of("id",71L,"status","REJECTED"));
+        assertEquals("REJECTED",service.rejectProof(accountant,71L,request).get("status"));
+        verify(proofs).reject(accountant,71L,null,request);
         verify(repository,never()).applyPayment(anyLong(),any(),anyLong());
-        verify(repository,never()).reverseInvoice(anyLong(),any());
-        verify(repository).notifyPayment(eq(12L),anyString(),contains("Không thấy tiền"));
     }
-
-    @Test void alreadyApprovedProofCannotBeConfirmedAgain(){
-        when(repository.permission(5L,"can_review_proof")).thenReturn(true);
-        Map<String,Object> proof=new HashMap<>();proof.put("id",71L);proof.put("property_id",3L);proof.put("status","APPROVED");
-        when(repository.proof(5L,71L,true)).thenReturn(Optional.of(proof));
-
-        AuthException error=assertThrows(AuthException.class,()->service.approveProof(accountant,71L,"proof-key",new ProofDecision(0L,"Đã đối soát",true)));
-
-        assertEquals("PROOF_ALREADY_REVIEWED",error.code());
+    @Test void alreadyReviewedConflictIsPropagatedFromSharedWorkflow(){
+        var request=new ProofDecision(0,"Đã đối soát",true);
+        when(proofs.approve(accountant,71L,null,"proof-key",request)).thenThrow(new AuthException(org.springframework.http.HttpStatus.CONFLICT,"PROOF_ALREADY_REVIEWED","Đã xử lý"));
+        assertEquals("PROOF_ALREADY_REVIEWED",assertThrows(AuthException.class,()->service.approveProof(accountant,71L,"proof-key",request)).code());
         verify(repository,never()).createPayment(anyMap(),any(),anyLong(),anyString());
     }
 

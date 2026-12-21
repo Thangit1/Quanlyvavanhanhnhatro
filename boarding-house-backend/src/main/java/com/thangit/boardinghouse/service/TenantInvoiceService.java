@@ -16,6 +16,8 @@ public interface TenantInvoiceService {
     PaymentSession activePaymentSession(AuthenticatedUser principal,long invoiceId);
     Proof submitProof(AuthenticatedUser principal,long invoiceId,Long sessionId,BigDecimal amount,LocalDateTime transferredAt,
                       String bankName,String transactionReference,String note,MultipartFile file);
+    Proof submitProof(AuthenticatedUser principal,long invoiceId,Long sessionId,BigDecimal amount,LocalDateTime transferredAt,
+                      String bankName,String transactionReference,String note,MultipartFile file,String idempotencyKey);
     CreatedReview createReview(AuthenticatedUser principal,long invoiceId,CreateReviewRequest request);
     Page<Payment> payments(AuthenticatedUser principal,int page,int size);
     PaymentDetail payment(AuthenticatedUser principal,long paymentId);

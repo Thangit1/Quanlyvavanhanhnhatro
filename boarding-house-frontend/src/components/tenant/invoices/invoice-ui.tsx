@@ -1,10 +1,10 @@
+import {
+  invoiceStateLabels,
+  paymentMethodLabels,
+  invoiceMoney,
+} from "@/lib/invoice-presentation";
 import type { InvoiceStatus } from "@/types/tenant-invoice";
-export const money = (v: number) =>
-  new Intl.NumberFormat("vi-VN", {
-    style: "currency",
-    currency: "VND",
-    maximumFractionDigits: 0,
-  }).format(v);
+export const money = invoiceMoney;
 export const date = (v?: string) =>
   v ? new Intl.DateTimeFormat("vi-VN").format(new Date(v)) : "—";
 const labels: Record<string, string> = {
@@ -25,7 +25,11 @@ const labels: Record<string, string> = {
   ELECTRICITY: "Điện",
   WATER: "Nước",
 };
-export const label = (v: string) => labels[v] ?? v;
+export const label = (v: string) =>
+  invoiceStateLabels[v] ??
+  paymentMethodLabels[v] ??
+  labels[v] ??
+  "Thông tin đang cập nhật";
 export function InvoiceBadge({ status }: { status: InvoiceStatus | string }) {
   const tone =
     status === "PAID" || status === "CONFIRMED"

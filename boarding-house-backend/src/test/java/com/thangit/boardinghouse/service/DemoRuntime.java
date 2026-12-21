@@ -282,7 +282,7 @@ public final class DemoRuntime {
             byte[] png=Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=");
             var proof=context.getBean(com.thangit.boardinghouse.service.impl.TenantInvoiceServiceImpl.class).submitProof(actor,invoice,null,total,BusinessTime.now().minusSeconds(1),"TEST SANDBOX","TEST-PROOF-"+scenario,"TEST ONLY - no real transfer",new org.springframework.mock.web.MockMultipartFile("file","TEST-proof.png","image/png",png));
             fixture.put("proofId",proof.id());
-            if(scenario.equals("D"))call("ACCOUNTANT","POST","/accountant/payment-proofs/"+proof.id()+"/approve",Map.of("version",0,"note","TEST ONLY synthetic transfer reviewed","issueReceipt",true),200);
+            if(scenario.equals("D"))call("ACCOUNTANT","POST","/accountant/payment-proofs/"+proof.id()+"/approve",Map.of("version",0,"note","TEST ONLY synthetic transfer reviewed","issueReceipt",true,"receivedVerified",true),200);
         }
         if(Set.of("E","F").contains(scenario)){
             var transactions=context.getBean(PaymentTransactionService.class);

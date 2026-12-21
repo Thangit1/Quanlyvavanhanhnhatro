@@ -8,8 +8,10 @@ import { DecimalInput, CurrencyInput } from "@/components/ui/number-input";
 
 import Link from "next/link";
 import { MonthlyBillingPanel } from "@/components/shared/monthly-billing-panel";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { billingDescription, invoiceMoney } from "@/lib/invoice-presentation";
 import { useRouter } from "next/navigation";
+import { AccountModal } from "@/components/admin/accounts/account-ui";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { ErrorState, PageLoading } from "@/components/shared/dashboard-ui";
 import {
@@ -17,7 +19,6 @@ import {
   useInvoiceMutations,
 } from "@/hooks/use-admin-invoices";
 import { apiErrorMessage } from "@/lib/api-error";
-import { adminInvoiceService } from "@/services/admin-invoice.service";
 import type { InvoicePlan } from "@/types/admin-invoice";
 import { formatCurrency } from "@/lib/format";
 import type {
@@ -43,6 +44,7 @@ export function InvoiceFormPage() {
   const router = useRouter();
   const { options } = useInvoiceData({ page: 0, size: 10 });
   const m = useInvoiceMutations();
+  const previewInvoice = m.previewInvoice.mutateAsync;
   const now = today();
   const current = now.slice(0, 7);
   const ds = dates(current);
@@ -81,12 +83,84 @@ export function InvoiceFormPage() {
     signature: string;
   } | null>(null);
   const [reviewed, setReviewed] = useState(false);
+  const [issueConfirm, setIssueConfirm] = useState(false);
   const [previewing, setPreviewing] = useState(false);
+  const [previewNonce, setPreviewNonce] = useState(0);
+  const saveLock = useRef(false);
+  const signature = JSON.stringify(form);
+  useEffect(() => {
+    if (step !== 4) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setPreviewing(true);
+      setError("");
+      setReviewed(false);
+      try {
+        const draft = JSON.parse(signature) as typeof form;
+        const payload = {
+          ...parseNumericFields<InvoicePayload>(draft, ["discountAmount"], [], {
+            discountAmount: 0,
+          }),
+          action: "SAVE_DRAFT" as const,
+        };
+        const data = await previewInvoice({
+          payload,
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) setPlan({ data, signature });
+      } catch (error) {
+        if (!controller.signal.aborted) setError(apiErrorMessage(error));
+      } finally {
+        if (!controller.signal.aborted) setPreviewing(false);
+      }
+    }, 200);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [step, signature, previewNonce, previewInvoice]);
+
   if (options.isLoading) return <PageLoading />;
   if (options.isError || !options.data)
     return (
       <AdminShell title="Tạo hóa đơn">
         <ErrorState onRetry={() => void options.refetch()} />
+        {issueConfirm && (
+          <AccountModal
+            title="Xác nhận tạo và phát hành hóa đơn"
+            onClose={() => {
+              if (!m.create.isPending) setIssueConfirm(false);
+            }}
+          >
+            <div className="space-y-4 text-sm">
+              <p>
+                Kỳ {form.billingPeriod} · Tổng tiền{" "}
+                {invoiceMoney(plan?.data.totalAmount ?? 0)}
+              </p>
+              <p>
+                Chỉ phát hành sau khi đã kiểm tra tiền phòng, điện nước, dịch
+                vụ, giảm giá và chính sách tháng đầu/cuối.
+              </p>
+              {error && (
+                <p role="alert" className="text-danger">
+                  {error}
+                </p>
+              )}
+              <button
+                disabled={
+                  m.create.isPending ||
+                  previewing ||
+                  !reviewed ||
+                  plan?.signature !== JSON.stringify(form)
+                }
+                className="min-h-10 rounded-xl bg-primary px-4 text-white disabled:opacity-50"
+                onClick={() => void submit("ISSUE", true)}
+              >
+                {m.create.isPending ? "Đang phát hành…" : "Xác nhận phát hành"}
+              </button>
+            </div>
+          </AccountModal>
+        )}
       </AdminShell>
     );
   const o = options.data;
@@ -100,22 +174,31 @@ export function InvoiceFormPage() {
       (x) => x.propertyId === property && (!floor || x.parentId === floor),
     ),
     contracts = o.contracts.filter((x) => x.parentId === form.roomId);
-  const submit = async (action: "SAVE_DRAFT" | "ISSUE") => {
+  const submit = async (action: "SAVE_DRAFT" | "ISSUE", confirmed = false) => {
+    if (saveLock.current) return;
     setError("");
     if (!plan || plan.signature !== JSON.stringify(form) || !reviewed) {
       setError("Xem trước và xác nhận dữ liệu tính tiền trước khi lưu.");
       return;
     }
+    if (action === "ISSUE" && !confirmed) {
+      setIssueConfirm(true);
+      return;
+    }
+    saveLock.current = true;
     try {
       const result = await m.create.mutateAsync({
         ...parseNumericFields<InvoicePayload>(form, ["discountAmount"], [], {
           discountAmount: 0,
         }),
         action,
+        calculationHash: plan.data.hash,
       });
       router.push(`/admin/invoices/${result.id}`);
     } catch (e) {
       setError(apiErrorMessage(e, "Không thể tạo hóa đơn."));
+    } finally {
+      saveLock.current = false;
     }
   };
   const add = () => {
@@ -425,32 +508,9 @@ export function InvoiceFormPage() {
               <button
                 disabled={previewing}
                 className="mt-4 rounded-xl border px-4 py-2 text-sm font-semibold"
-                onClick={async () => {
-                  setPreviewing(true);
-                  setError("");
-                  setReviewed(false);
-                  try {
-                    const payload = {
-                      ...parseNumericFields<InvoicePayload>(
-                        form,
-                        ["discountAmount"],
-                        [],
-                        { discountAmount: 0 },
-                      ),
-                      action: "SAVE_DRAFT" as const,
-                    };
-                    setPlan({
-                      data: await adminInvoiceService.preview(payload),
-                      signature: JSON.stringify(form),
-                    });
-                  } catch (error) {
-                    setError(apiErrorMessage(error));
-                  } finally {
-                    setPreviewing(false);
-                  }
-                }}
+                onClick={() => setPreviewNonce((n) => n + 1)}
               >
-                Xem trước tiền chính thức
+                {previewing ? "Đang tính tiền…" : "Tính lại"}
               </button>
               {plan && plan.signature === JSON.stringify(form) && (
                 <div className="mt-4 space-y-2">
@@ -461,10 +521,14 @@ export function InvoiceFormPage() {
                       </strong>
                       <span className="mt-1 block text-xs text-muted-foreground">
                         {item.quantity} {item.unit} ×{" "}
-                        {formatCurrency(item.price)} · {item.description}
+                        {formatCurrency(item.price)} ·{" "}
+                        {billingDescription(item.description)}
                       </span>
                     </p>
                   ))}
+                  <p className="rounded-xl bg-muted p-3 font-bold">
+                    Tổng tiền thanh toán: {invoiceMoney(plan.data.totalAmount)}
+                  </p>
                   <label className="flex items-center gap-2 text-sm">
                     <input
                       type="checkbox"

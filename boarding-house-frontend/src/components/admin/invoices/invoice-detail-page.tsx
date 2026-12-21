@@ -1,13 +1,20 @@
 "use client";
+import { InvoiceProofPanel } from "@/components/shared/invoice-proof-panel";
+import { InvoiceTimeline } from "@/components/shared/invoice-timeline";
+import { useInvoiceProofs } from "@/hooks/use-invoice-proofs";
+import {
+  invoiceCodeLabel,
+  paymentMethod,
+  billingDescription,
+} from "@/lib/invoice-presentation";
 import { requiredNumericValue, numericPreview } from "@/lib/numeric-input";
 import { CurrencyInput } from "@/components/ui/number-input";
 
 import Link from "next/link";
-import { useQueryClient } from "@tanstack/react-query";
-import { apiClient } from "@/services/api-client";
 import { MonthlyBillingPanel } from "@/components/shared/monthly-billing-panel";
 import { useRef, useState } from "react";
-import { Download, Printer, Send, WalletCards } from "lucide-react";
+import { Download, Send, WalletCards } from "lucide-react";
+import { AccountModal } from "@/components/admin/accounts/account-ui";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { ErrorState, PageLoading } from "@/components/shared/dashboard-ui";
 import { InvoiceBadge } from "@/components/admin/invoices/invoice-list-page";
@@ -25,10 +32,18 @@ function localDateTime() {
     z = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:00`;
 }
-export function InvoiceDetailPage({ id }: { id: number }) {
-  const client = useQueryClient();
+export function InvoiceDetailPage({
+  id,
+  embedded = false,
+}: {
+  id: number;
+  embedded?: boolean;
+}) {
+  const Shell = embedded ? EmbeddedInvoiceShell : AdminShell;
+  const [issueConfirm, setIssueConfirm] = useState(false);
   const [recalculating, setRecalculating] = useState(false);
   const q = useInvoiceDetail(id);
+  const proofs = useInvoiceProofs(id);
   const m = useInvoiceMutations(id);
   const [dialog, setDialog] = useState<
     "payment" | "adjust" | "cancel" | "remind" | null
@@ -50,9 +65,9 @@ export function InvoiceDetailPage({ id }: { id: number }) {
   if (q.isLoading) return <PageLoading />;
   if (q.isError || !q.data)
     return (
-      <AdminShell title="Chi tiết hóa đơn">
+      <Shell title="Chi tiết hóa đơn">
         <ErrorState onRetry={() => void q.refetch()} />
-      </AdminShell>
+      </Shell>
     );
   const d = q.data;
   const action = async () => {
@@ -112,8 +127,8 @@ export function InvoiceDetailPage({ id }: { id: number }) {
     }
   };
   return (
-    <AdminShell
-      title={d.invoiceCode}
+    <Shell
+      title={invoiceCodeLabel(d.invoiceCode, d.id)}
       subtitle={`${d.property.name} · ${d.room.name}`}
       readOnly
     >
@@ -143,7 +158,7 @@ export function InvoiceDetailPage({ id }: { id: number }) {
                     const period = d.billingPeriod.includes("/")
                       ? `${year}-${month.padStart(2, "0")}`
                       : d.billingPeriod;
-                    await apiClient.put(`/admin/invoices/${id}/recalculate`, {
+                    await m.recalculate.mutateAsync({
                       roomId: d.room.id,
                       contractId: d.contract.id,
                       billingPeriod: period,
@@ -167,7 +182,6 @@ export function InvoiceDetailPage({ id }: { id: number }) {
                       action: "SAVE_DRAFT",
                       version: d.version,
                     });
-                    await client.invalidateQueries();
                   } catch (e) {
                     setError(apiErrorMessage(e));
                   } finally {
@@ -225,24 +239,7 @@ export function InvoiceDetailPage({ id }: { id: number }) {
             {d.permissions.canIssue && (
               <button
                 disabled={m.issue.isPending}
-                onClick={async () => {
-                  if (
-                    actionInFlight.current ||
-                    !window.confirm(
-                      `Phát hành ${d.invoiceCode} với tổng tiền ${formatCurrency(d.totalAmount)}? Hãy kiểm tra kỳ sử dụng và khoảng thanh toán.`,
-                    )
-                  )
-                    return;
-                  actionInFlight.current = true;
-                  setError("");
-                  try {
-                    await m.issue.mutateAsync(d.version);
-                  } catch (error) {
-                    setError(apiErrorMessage(error));
-                  } finally {
-                    actionInFlight.current = false;
-                  }
-                }}
+                onClick={() => setIssueConfirm(true)}
                 className="rounded-xl bg-primary hover:bg-primary-hover px-3 py-2 text-sm font-semibold text-white"
               >
                 Phát hành
@@ -261,6 +258,9 @@ export function InvoiceDetailPage({ id }: { id: number }) {
               >
                 <WalletCards className="mr-1 inline size-4" />
                 Ghi nhận thanh toán
+                {proofs.data?.some((p) => p.status === "PENDING")
+                  ? " · Có minh chứng chờ"
+                  : ""}
               </button>
             )}
             {d.permissions.canSendReminder && (
@@ -286,26 +286,24 @@ export function InvoiceDetailPage({ id }: { id: number }) {
               <Download className="mr-1 inline size-4" />
               In / Lưu PDF
             </button>
-            <button
-              onClick={() =>
-                void adminInvoiceService
-                  .print(id)
-                  .catch((e) => setError(apiErrorMessage(e)))
-              }
-              className="rounded-xl border bg-card px-3 py-2 text-sm font-semibold"
-            >
-              <Printer className="mr-1 inline size-4" />
-              In
-            </button>
           </div>
         </div>
         <section className="surface-card p-6 print:border-0 print:shadow-none">
           <div className="flex flex-col justify-between gap-5 sm:flex-row">
             <div>
               <InvoiceBadge status={d.status} />
-              <h1 className="mt-3 text-3xl font-extrabold">
-                HÓA ĐƠN {d.invoiceCode}
+              <h1
+                title={d.invoiceCode}
+                className="mt-3 break-words text-2xl font-extrabold sm:text-3xl"
+              >
+                {invoiceCodeLabel(d.invoiceCode, d.id)}
               </h1>
+              {d.invoiceCode.length > 35 && (
+                <details className="mt-2 max-w-xl text-xs text-muted-foreground">
+                  <summary className="cursor-pointer">Mã chứng từ gốc</summary>
+                  <p className="break-all">{d.invoiceCode}</p>
+                </details>
+              )}
               <p className="mt-2 text-muted-foreground">
                 Kỳ {d.billingPeriod} · {formatDate(d.periodStartDate)}–
                 {formatDate(d.periodEndDate)}
@@ -329,7 +327,14 @@ export function InvoiceDetailPage({ id }: { id: number }) {
             <Info label="Khu trọ" value={d.property.name} />
             <Info label="Phòng" value={d.room.name} />
             <Info label="Người thuê" value={d.tenant.name} />
-            <Info label="Hợp đồng" value={d.contract.name} />
+            <Info
+              label="Hợp đồng"
+              value={invoiceCodeLabel(
+                d.contract.name,
+                d.contract.id,
+                "Hợp đồng",
+              )}
+            />
           </div>
           <div className="mt-6 overflow-x-auto">
             <table className="w-full min-w-[700px] text-sm">
@@ -347,7 +352,7 @@ export function InvoiceDetailPage({ id }: { id: number }) {
                   <tr key={x.id} className="border-t">
                     <td className="p-3 font-semibold">{x.name}</td>
                     <td className="p-3 text-muted-foreground">
-                      {x.description}
+                      {billingDescription(x.description)}
                     </td>
                     <td className="p-3 text-right">
                       {x.quantity} {x.unit}
@@ -365,7 +370,10 @@ export function InvoiceDetailPage({ id }: { id: number }) {
           </div>
           <div className="ml-auto mt-5 max-w-md space-y-2 text-sm">
             <Line label="Cộng tiền hàng" value={d.subtotalAmount} />
-            <Line label="Giảm giá" value={-d.discountAmount} />
+            <Line
+              label="Giảm giá"
+              value={d.discountAmount === 0 ? 0 : -d.discountAmount}
+            />
             <Line
               label="Nợ cũ tham khảo (không cộng vào tổng)"
               value={d.previousDebtAmount}
@@ -376,6 +384,7 @@ export function InvoiceDetailPage({ id }: { id: number }) {
             <Line label="Còn lại" value={d.remainingAmount} strong />
           </div>
         </section>
+        <InvoiceProofPanel invoiceId={id} />
         <section className="grid gap-5 lg:grid-cols-2">
           <Card title="Lịch sử thanh toán">
             {d.payments.map((x) => (
@@ -384,11 +393,38 @@ export function InvoiceDetailPage({ id }: { id: number }) {
                 className="flex justify-between border-b py-3 text-sm"
               >
                 <span>
-                  <strong>{x.receiptCode}</strong>
+                  <strong className="break-all">{x.receiptCode}</strong>
                   <small className="block text-muted-foreground">
-                    {x.paymentMethod} · {formatDate(x.paidAt, true)} ·{" "}
+                    {paymentMethod(x.paymentMethod)} ·{" "}
+                    {formatDate(x.paidAt, true)} ·{" "}
                     {x.status === "REVERSED" ? "Đã đảo" : "Đã xác nhận"}
                   </small>
+                  <details className="mt-2 max-w-sm text-xs">
+                    <summary className="cursor-pointer text-link">
+                      Xem chi tiết thanh toán
+                    </summary>
+                    <div className="mt-2 space-y-1 break-words">
+                      {x.receiverName && (
+                        <p>Người ghi nhận: {x.receiverName}</p>
+                      )}
+                      {x.referenceCode && (
+                        <p>Mã tham chiếu: {x.referenceCode}</p>
+                      )}
+                      {x.note && <p>Ghi chú: {x.note}</p>}
+                      {x.hasReceipt && (
+                        <button
+                          className="min-h-10 rounded-xl border px-3"
+                          onClick={() =>
+                            void adminInvoiceService
+                              .receipt(id, x.id)
+                              .catch((e) => setError(apiErrorMessage(e)))
+                          }
+                        >
+                          Xem biên nhận đã ghi sổ
+                        </button>
+                      )}
+                    </div>
+                  </details>
                 </span>
                 <strong
                   className={
@@ -403,22 +439,14 @@ export function InvoiceDetailPage({ id }: { id: number }) {
             ))}
             {!d.payments.length && (
               <p className="text-sm text-muted-foreground">
-                Chưa có thanh toán.
+                {proofs.data?.some((p) => p.status === "PENDING")
+                  ? "Chưa có khoản thu được xác nhận. Minh chứng đang chờ đối soát ở phía trên."
+                  : "Chưa có khoản thu được xác nhận."}
               </p>
             )}
           </Card>
           <Card title="Lịch sử thay đổi">
-            {d.history.map((x) => (
-              <div key={x.id} className="border-b py-3 text-sm">
-                <strong>{x.action}</strong>
-                <p className="text-muted-foreground">
-                  {x.actorName} · {formatDate(x.createdAt, true)} · {x.reason}
-                </p>
-              </div>
-            ))}
-            {!d.history.length && (
-              <p className="text-sm text-muted-foreground">Chưa có lịch sử.</p>
-            )}
+            <InvoiceTimeline events={d.history} />
           </Card>
         </section>
         <div className="flex flex-wrap gap-2">
@@ -444,6 +472,49 @@ export function InvoiceDetailPage({ id }: { id: number }) {
           )}
         </div>
       </div>
+      {issueConfirm && (
+        <AccountModal
+          title="Xác nhận phát hành hóa đơn"
+          onClose={() => {
+            if (!m.issue.isPending) setIssueConfirm(false);
+          }}
+        >
+          <div className="space-y-4 text-sm">
+            <p>
+              {invoiceCodeLabel(d.invoiceCode, d.id)} · kỳ {d.billingPeriod} ·{" "}
+              {formatCurrency(d.totalAmount)}
+            </p>
+            <p>
+              Kiểm tra số tiền, kỳ sử dụng và khoảng thanh toán trước khi phát
+              hành. Hệ thống sẽ kiểm tra lại dữ liệu nguồn.
+            </p>
+            {error && (
+              <p role="alert" className="text-danger">
+                {error}
+              </p>
+            )}
+            <button
+              className="min-h-10 rounded-xl bg-primary px-4 text-white disabled:opacity-50"
+              disabled={m.issue.isPending}
+              onClick={async () => {
+                if (actionInFlight.current) return;
+                actionInFlight.current = true;
+                setError("");
+                try {
+                  await m.issue.mutateAsync(d.version);
+                  setIssueConfirm(false);
+                } catch (e) {
+                  setError(apiErrorMessage(e));
+                } finally {
+                  actionInFlight.current = false;
+                }
+              }}
+            >
+              {m.issue.isPending ? "Đang phát hành…" : "Xác nhận phát hành"}
+            </button>
+          </div>
+        </AccountModal>
+      )}
       {dialog && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4 print:hidden">
           <div
@@ -462,6 +533,16 @@ export function InvoiceDetailPage({ id }: { id: number }) {
             </h2>
             {dialog === "payment" && (
               <>
+                {proofs.data?.some((p) => p.status === "PENDING") && (
+                  <p
+                    role="status"
+                    className="mt-3 rounded-xl bg-warning-muted p-3 text-sm text-warning"
+                  >
+                    Có minh chứng đang chờ. Ưu tiên đối soát minh chứng ở phần
+                    Thanh toán chờ xác nhận; chỉ ghi khoản độc lập đã kiểm tra
+                    để tránh thu trùng.
+                  </p>
+                )}
                 <p className="mt-3 text-sm text-muted-foreground">
                   Mặc định thu đủ số dư. Chỉ ghi số tiền thực nhận; chuyển khoản
                   phải được đối chiếu ngân hàng, ảnh minh chứng chưa đủ để ghi
@@ -587,14 +668,36 @@ export function InvoiceDetailPage({ id }: { id: number }) {
           </div>
         </div>
       )}
-    </AdminShell>
+    </Shell>
+  );
+}
+function EmbeddedInvoiceShell({
+  title,
+  subtitle,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  children: React.ReactNode;
+  readOnly?: boolean;
+}) {
+  return (
+    <main className="mx-auto max-w-[1500px] space-y-5 p-4 sm:p-6">
+      <header>
+        <h1 className="break-words text-2xl font-bold">{title}</h1>
+        {subtitle && (
+          <p className="text-sm text-muted-foreground">{subtitle}</p>
+        )}
+      </header>
+      {children}
+    </main>
   );
 }
 function Info({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-muted p-3">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="font-semibold">{value}</p>
+      <p className="break-words font-semibold">{value}</p>
     </div>
   );
 }

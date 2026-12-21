@@ -17,7 +17,12 @@ public final class AccountantRequests {
         @Size(max=500) String note,
         boolean issueReceipt) {}
     public record Versioned(@PositiveOrZero long version) {}
-    public record ProofDecision(@PositiveOrZero long version,@Size(max=500) String note,boolean issueReceipt) {}
+    public record ProofDecision(@PositiveOrZero long version,@Size(max=500) String note,boolean issueReceipt,
+            @DecimalMin("0.01") @Digits(integer=13,fraction=2) BigDecimal receivedAmount,
+            LocalDateTime receivedAt,@Size(max=100) String referenceCode,
+            @AssertTrue(message="Cần xác nhận đã đối soát tiền thực nhận.") boolean receivedVerified) {
+        public ProofDecision(long version,String note,boolean issueReceipt){this(version,note,issueReceipt,null,null,null,true);}
+    }
     public record Reason(@NotBlank @Size(max=1000) String reason,@PositiveOrZero long version) {}
     public record Reminder(@NotBlank @Pattern(regexp="EMAIL|SMS|IN_APP") String channel,@NotBlank @Size(max=255) String recipient,@NotBlank @Size(max=1000) String message) {}
     public record PromiseCreate(@NotNull @DecimalMin("0.01") BigDecimal amount,@NotNull @FutureOrPresent LocalDate promisedDate,@Size(max=1000) String note) {}

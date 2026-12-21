@@ -57,6 +57,8 @@ function render({ status = "ISSUED", session = null, canPay = true } = {}) {
       PageLoading: () => null,
     },
     "./invoice-ui": { money: (value) => `${value} VND` },
+    "./payment-proof-form": { PaymentProofForm: () => null },
+    "./payment-proof-history": { PaymentProofHistory: () => null },
     "./gateway-checkout": { GatewayCheckout: () => null },
     "./momo-mock-checkout": { MOMO_MOCK_LABEL: "MoMo (mô phỏng)" },
     "./vietqr-panel": { VietQrPanel: () => null },

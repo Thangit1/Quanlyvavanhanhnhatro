@@ -39,7 +39,8 @@ export const useAccountantNotifications = () =>
   });
 export function useAccountantActions() {
   const qc = useQueryClient();
-  const refresh = () => qc.invalidateQueries({ queryKey: ["accountant"] });
+  // Actual keys are accountant-dashboard/accountant-resource, not the string "accountant".
+  const refresh = () => qc.invalidateQueries();
   return {
     payment: useMutation({ mutationFn: api.createPayment, onSuccess: refresh }),
     voucher: useMutation({ mutationFn: api.createVoucher, onSuccess: refresh }),

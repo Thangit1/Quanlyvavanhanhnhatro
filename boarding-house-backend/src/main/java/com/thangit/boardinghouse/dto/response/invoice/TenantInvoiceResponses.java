@@ -11,7 +11,9 @@ public final class TenantInvoiceResponses {
     public record Summary(BigDecimal outstandingAmount,long overdueCount,long unpaidCount,Payment lastPayment) {}
     public record InvoiceRow(Long id,String invoiceCode,String billingPeriod,String propertyName,String roomCode,
             LocalDate issueDate,LocalDate dueDate,BigDecimal totalAmount,BigDecimal paidAmount,
-            BigDecimal remainingAmount,long overdueDays,String status) {}
+            BigDecimal remainingAmount,long overdueDays,String status,long pendingProofCount) {public InvoiceRow(Long id,String invoiceCode,String billingPeriod,String propertyName,String roomCode,
+            LocalDate issueDate,LocalDate dueDate,BigDecimal totalAmount,BigDecimal paidAmount,
+            BigDecimal remainingAmount,long overdueDays,String status){this(id,invoiceCode,billingPeriod,propertyName,roomCode,issueDate,dueDate,totalAmount,paidAmount,remainingAmount,overdueDays,status,0);}}
     public record Party(Long id,String name,String secondary) {}
     public record Item(Long id,String itemType,String name,String description,BigDecimal quantity,String unit,
             BigDecimal unitPrice,BigDecimal amount) {}
@@ -22,7 +24,10 @@ public final class TenantInvoiceResponses {
             String referenceCode,String status,LocalDateTime paidAt) {}
     public record Adjustment(Long id,String code,String type,BigDecimal amount,String reason,String status,LocalDateTime createdAt) {}
     public record Proof(Long id,BigDecimal amount,LocalDateTime transferredAt,String bankName,String transactionReference,
-            String originalName,String status,String rejectionReason,LocalDateTime createdAt) {}
+            String originalName,String status,String rejectionReason,LocalDateTime createdAt,String note,String mimeType,
+            long fileSize,LocalDateTime reviewedAt,String reviewerName,Long paymentId,BigDecimal receivedAmount) {
+        public Proof(Long id,BigDecimal amount,LocalDateTime transferredAt,String bankName,String reference,String name,String status,String reason,LocalDateTime createdAt){this(id,amount,transferredAt,bankName,reference,name,status,reason,createdAt,null,null,0,null,null,null,null);}
+    }
     public record Review(Long id,String requestCode,Long invoiceItemId,String issueType,String description,
             String expectedValue,String status,String managerResponse,LocalDateTime createdAt,LocalDateTime resolvedAt) {}
     public record PaymentMethod(String code,String label,String bankName,String accountName,String accountNumber,

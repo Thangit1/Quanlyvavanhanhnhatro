@@ -11,11 +11,29 @@ import type {
   Page,
 } from "@/types/admin-invoice";
 export const adminInvoiceService = {
-  preview: async (payload: InvoicePayload) =>
+  receipt: async (invoice: number, payment: number) => {
+    const blob = (
+      await apiClient.get<Blob>(
+        `/admin/invoices/${invoice}/payments/${payment}/receipt`,
+        { responseType: "blob" },
+      )
+    ).data;
+    const url = URL.createObjectURL(blob);
+    window.open(url, "_blank", "noopener,noreferrer");
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  },
+  recalculate: async (id: number, payload: Record<string, unknown>) =>
+    (
+      await apiClient.put<ApiEnvelope<InvoiceDetail>>(
+        `/admin/invoices/${id}/recalculate`,
+        payload,
+      )
+    ).data.data,
+  preview: async (payload: InvoicePayload, signal?: AbortSignal) =>
     (
       await apiClient.post<
         ApiEnvelope<import("@/types/admin-invoice").InvoicePlan>
-      >("/admin/invoices/preview", payload)
+      >("/admin/invoices/preview", payload, { signal })
     ).data.data,
   print: async (id: number) => {
     const { data } = await apiClient.get<Blob>(`/admin/invoices/${id}/print`, {

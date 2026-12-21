@@ -21,6 +21,7 @@ export type InvoiceSummary = {
   overdueInvoiceCount: number;
 };
 export type InvoiceRow = {
+  pendingProofCount?: number;
   breakdown?: Record<string, number>;
   id: number;
   invoiceCode: string;
@@ -84,6 +85,7 @@ export type InvoiceItem = {
   sourceId?: number;
 };
 export type InvoicePayment = {
+  hasReceipt?: boolean;
   id: number;
   receiptCode: string;
   amount: number;
@@ -113,6 +115,7 @@ export type InvoiceNotification = {
   createdAt: string;
 };
 export type InvoiceHistory = {
+  actorRole?: string;
   id: number;
   action: string;
   previousStatus?: string;
@@ -169,6 +172,7 @@ export type AdditionalItem = {
   reason: string;
 };
 export type InvoicePayload = {
+  calculationHash?: string;
   paymentAvailableFrom?: string;
   roomId: number;
   contractId: number;
@@ -208,6 +212,9 @@ export type BulkPreview = {
 };
 
 export type InvoicePlan = {
+  subtotalAmount: number;
+  discountAmount: number;
+  totalAmount: number;
   hash: string;
   content: string;
   items: {

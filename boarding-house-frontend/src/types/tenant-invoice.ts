@@ -24,6 +24,7 @@ export type InvoiceSummary = {
   lastPayment?: Payment;
 };
 export type InvoiceRow = {
+  pendingProofCount?: number;
   id: number;
   invoiceCode: string;
   billingPeriod: string;
@@ -72,6 +73,13 @@ export type Adjustment = {
   createdAt: string;
 };
 export type PaymentProof = {
+  note?: string;
+  mimeType?: string;
+  fileSize?: number;
+  reviewedAt?: string;
+  reviewerName?: string;
+  paymentId?: number;
+  receivedAmount?: number;
   id: number;
   amount: number;
   transferredAt: string;

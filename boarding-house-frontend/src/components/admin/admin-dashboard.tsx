@@ -1,4 +1,5 @@
-﻿"use client";
+"use client";
+import { PendingInvoiceProofs } from "@/components/shared/pending-invoice-proofs";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import {
@@ -216,6 +217,7 @@ export function AdminDashboard() {
       title="Bảng điều hành"
       subtitle="Tổng quan vận hành trong phạm vi tài sản được phân quyền"
     >
+      <PendingInvoiceProofs propertyId={scope.propertyId} />
       <PageHeader
         title="Tổng quan vận hành"
         description="Theo dõi phòng, dòng tiền và công việc cần xử lý."

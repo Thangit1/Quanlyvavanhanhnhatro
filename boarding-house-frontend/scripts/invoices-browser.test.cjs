@@ -1,4 +1,4 @@
-﻿/* eslint-disable @typescript-eslint/no-require-imports */
+/* eslint-disable @typescript-eslint/no-require-imports */
 // Isolated browser fixtures only. No writes to the live API or user browser profile.
 const fs = require("node:fs"),
   path = require("node:path"),
@@ -116,6 +116,8 @@ const detail = {
     canPrint: true,
   },
 };
+const proofFixture =
+  require("./invoice-proof-browser-fixture.cjs").createFixture(detail, row);
 function api(request) {
   const u = new URL(request.url),
     route = u.pathname.replace(/^\/api/, "");
@@ -125,6 +127,8 @@ function api(request) {
     method: request.method,
   });
   if (request.method === "OPTIONS") return [204, null];
+  const proofResponse = proofFixture.api(request, route);
+  if (proofResponse) return proofResponse;
   if (route === "/admin/invoices/71/payments") {
     paymentPosts.push({
       body: JSON.parse(request.postData),
@@ -418,7 +422,7 @@ async function until(expression, timeout = 20000) {
     await sleep(100);
   }
   throw Error(
-    `UI condition timed out: ${expression}; ${await evaluate("document.querySelector('dialog')?.innerText || document.body.innerText")}`,
+    `UI condition timed out: ${expression}; ${await evaluate("document.querySelector('main')?.innerText || document.body.innerText")}`,
   );
 }
 const js = (value) => JSON.stringify(value);
@@ -428,6 +432,11 @@ async function click(text, scope = "document") {
   );
 }
 async function intercept(event) {
+  if (
+    event.request.method === "POST" &&
+    event.request.url.includes("/payment-proofs")
+  )
+    await sleep(250);
   if (mode === "loading" && event.request.url.includes("/admin/dashboard"))
     await sleep(2000);
   let status, data;
@@ -436,6 +445,18 @@ async function intercept(event) {
   } catch (error) {
     status = 500;
     data = { message: error.message };
+  }
+  if (data?.__privateImage) {
+    await command("Fetch.fulfillRequest", {
+      requestId: event.requestId,
+      responseCode: 200,
+      responseHeaders: [
+        { name: "Content-Type", value: "image/png" },
+        { name: "Cache-Control", value: "no-store" },
+      ],
+      body: data.__privateImage,
+    });
+    return;
   }
   const body =
     status >= 400 ? data : { success: true, message: "Fixture response", data };
@@ -502,6 +523,13 @@ async function intercept(event) {
           accept: true,
           promptText: "Browser verification",
         });
+      else if (
+        msg.method === "Runtime.consoleAPICalled" &&
+        msg.params.type === "error"
+      )
+        console.error(
+          JSON.stringify(msg.params.args.map((a) => a.description ?? a.value)),
+        );
       else if (msg.method === "Runtime.exceptionThrown")
         exceptions.push(msg.params.exceptionDetails.text);
     });
@@ -634,6 +662,19 @@ async function intercept(event) {
       "actual-receipt-and-bank-reference-required",
       "failed-request-retries-same-full-amount-and-idempotency-key",
     );
+    await proofFixture.run({
+      go,
+      click,
+      evaluate,
+      until,
+      command,
+      cases,
+      setRole: (value) => {
+        role = value;
+      },
+      sleep,
+      requests,
+    });
     assert.deepEqual(exceptions, []);
     console.log(
       JSON.stringify(
@@ -653,6 +694,8 @@ async function intercept(event) {
   }
 })().catch((error) => {
   console.error(error.stack || error);
-  console.error(JSON.stringify({ cases, exceptions }));
+  console.error(
+    JSON.stringify({ cases, exceptions, requests: requests.slice(-25) }),
+  );
   process.exitCode = 1;
 });

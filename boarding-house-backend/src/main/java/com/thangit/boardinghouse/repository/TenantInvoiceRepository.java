@@ -67,14 +67,14 @@ public class TenantInvoiceRepository {
         long total=count.query(Long.class).single();
         JdbcClient.StatementSpec query=bind(jdbc.sql("""
             SELECT i.id,i.code,i.billing_period,p.name property_name,r.code room_code,i.issue_date,i.due_date,
-              i.total_amount,i.paid_amount,i.remaining_amount,
+              i.total_amount,i.paid_amount,i.remaining_amount,(SELECT COUNT(*) FROM tenant_payment_proofs proof WHERE proof.invoice_id=i.id AND proof.status='PENDING') pending_proof_count,
               GREATEST(DATEDIFF(DATE(UTC_TIMESTAMP() + INTERVAL 7 HOUR),i.due_date),0) overdue_days,
             """+EFFECTIVE_STATUS+" status "+base+" ORDER BY "+orderBy+" LIMIT :size OFFSET :offset"),
             tenantId,status,search,from,to).param("size",size).param("offset",page*size);
         List<InvoiceRow> rows=query.query((rs,n)->new InvoiceRow(rs.getLong("id"),rs.getString("code"),
             period(rs.getObject("billing_period",LocalDate.class)),rs.getString("property_name"),rs.getString("room_code"),
             rs.getObject("issue_date",LocalDate.class),rs.getObject("due_date",LocalDate.class),rs.getBigDecimal("total_amount"),
-            rs.getBigDecimal("paid_amount"),rs.getBigDecimal("remaining_amount"),rs.getLong("overdue_days"),rs.getString("status"))).list();
+            rs.getBigDecimal("paid_amount"),rs.getBigDecimal("remaining_amount"),rs.getLong("overdue_days"),rs.getString("status"),rs.getLong("pending_proof_count"))).list();
         return new Page<>(rows,page,size,total,(int)Math.ceil(total/(double)size));
     }
 
@@ -122,10 +122,13 @@ public class TenantInvoiceRepository {
             r.getBigDecimal("amount"),r.getString("reason"),r.getString("status"),r.getObject("created_at",LocalDateTime.class))).list();}
 
     public List<Proof> proofs(long invoiceId){return jdbc.sql("""
-        SELECT id,amount,transferred_at,bank_name,transaction_reference,original_name,status,rejection_reason,created_at
-        FROM tenant_payment_proofs WHERE invoice_id=:id ORDER BY created_at DESC
+        SELECT f.id,f.amount,f.transferred_at,f.bank_name,f.transaction_reference,f.original_name,f.status,f.rejection_reason,f.created_at,
+        f.note,f.mime_type,f.file_size,f.reviewed_at,u.full_name reviewer_name,f.payment_id,py.amount received_amount
+        FROM tenant_payment_proofs f LEFT JOIN users u ON u.id=f.reviewed_by LEFT JOIN payments py ON py.id=f.payment_id
+        WHERE f.invoice_id=:id ORDER BY f.created_at DESC,f.id DESC
         """).param("id",invoiceId).query((r,n)->new Proof(r.getLong("id"),r.getBigDecimal("amount"),r.getObject("transferred_at",LocalDateTime.class),
-            r.getString("bank_name"),r.getString("transaction_reference"),r.getString("original_name"),r.getString("status"),r.getString("rejection_reason"),r.getObject("created_at",LocalDateTime.class))).list();}
+            r.getString("bank_name"),r.getString("transaction_reference"),r.getString("original_name"),r.getString("status"),r.getString("rejection_reason"),r.getObject("created_at",LocalDateTime.class),
+            r.getString("note"),r.getString("mime_type"),r.getLong("file_size"),r.getObject("reviewed_at",LocalDateTime.class),r.getString("reviewer_name"),nullableLong(r,"payment_id"),r.getBigDecimal("received_amount"))).list();}
 
     public List<Review> reviews(long invoiceId){return jdbc.sql("""
         SELECT id,request_code,invoice_item_id,issue_type,description,expected_value,status,manager_response,created_at,resolved_at
@@ -221,4 +224,11 @@ public class TenantInvoiceRepository {
     private static long number(Map<String,Object>m,String key){Object v=m.get(key);return v==null?0:((Number)v).longValue();}
     private static String period(LocalDate d){return d==null?null:String.format("%02d/%d",d.getMonthValue(),d.getYear());}
     private static String blank(String v){return v==null||v.isBlank()?null:v.trim();}
+
+    public Optional<Map<String,Object>> proofSubmission(long tenant,String key){return jdbc.sql("SELECT id,invoice_id,submission_fingerprint FROM tenant_payment_proofs WHERE tenant_id=:tenant AND submission_key=:key").param("tenant",tenant).param("key",key).query().listOfRows().stream().findFirst();}
+    public boolean pendingProof(long invoice){return jdbc.sql("SELECT EXISTS(SELECT 1 FROM tenant_payment_proofs WHERE invoice_id=:id AND status='PENDING')").param("id",invoice).query(Boolean.class).single();}
+    public boolean repeatedProof(long invoice,String fingerprint){return jdbc.sql("SELECT EXISTS(SELECT 1 FROM tenant_payment_proofs WHERE invoice_id=:id AND submission_fingerprint=:fingerprint AND status IN ('PENDING','APPROVED'))").param("id",invoice).param("fingerprint",fingerprint).query(Boolean.class).single();}
+    public void proofMetadata(long id,String key,String fingerprint,String fileHash){jdbc.sql("UPDATE tenant_payment_proofs SET submission_key=:key,submission_fingerprint=:fingerprint,file_sha256=:hash WHERE id=:id").param("key",key).param("fingerprint",fingerprint).param("hash",fileHash).param("id",id).update();}
+    public void notifyProof(long id){InvoicePaymentProofRepository.notifyProof(jdbc,id);}
+    public boolean pendingGateway(long invoice){return jdbc.sql("SELECT EXISTS(SELECT 1 FROM gateway_sessions WHERE invoice_id=:id AND provider<>'SIMULATED' AND ((status IN ('CREATED','REQUESTING','PENDING') AND expires_at>:at) OR (status='REVIEW_REQUIRED' AND environment='PRODUCTION')))").param("id",invoice).param("at",com.thangit.boardinghouse.service.BusinessTime.now()).query(Boolean.class).single();}
 }

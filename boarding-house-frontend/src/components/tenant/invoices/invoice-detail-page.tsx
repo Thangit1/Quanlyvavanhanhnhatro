@@ -1,4 +1,6 @@
 "use client";
+import { invoiceCodeLabel } from "@/lib/invoice-presentation";
+import { PaymentProofHistory } from "./payment-proof-history";
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -73,7 +75,7 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId: number }) {
         <div>
           <div className="flex items-center gap-3">
             <h1 className="text-3xl font-black text-foreground">
-              {d.invoiceCode}
+              {invoiceCodeLabel(d.invoiceCode, d.id)}
             </h1>
             <InvoiceBadge status={d.status} />
           </div>
@@ -248,22 +250,7 @@ export function InvoiceDetailPage({ invoiceId }: { invoiceId: number }) {
           )}
         </Section>
         <Section title="Minh chứng đã gửi">
-          {d.paymentProofs.length ? (
-            d.paymentProofs.map((x) => (
-              <div key={x.id} className="flex justify-between border-b py-3">
-                <div>
-                  <b>{x.originalName}</b>
-                  <p className="text-xs text-muted-foreground">
-                    {date(x.transferredAt)} ·{" "}
-                    {x.transactionReference || "Không có mã tham chiếu"}
-                  </p>
-                </div>
-                <InvoiceBadge status={x.status} />
-              </div>
-            ))
-          ) : (
-            <EmptyState text="Chưa gửi minh chứng." />
-          )}
+          <PaymentProofHistory proofs={d.paymentProofs} />
         </Section>
       </div>
       <Section title="Yêu cầu rà soát">
