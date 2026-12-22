@@ -18,7 +18,6 @@ import {
 import {
   AlertTriangle,
   ArrowUpRight,
-  Bot,
   Building2,
   CircleDollarSign,
   DoorOpen,
@@ -609,26 +608,6 @@ export function AdminDashboard() {
                     </Panel>
                   </>
                 )}
-                <Panel
-                  title="Phân tích SmartHome AI"
-                  action={<Bot className="size-5 text-link" />}
-                >
-                  {!data.aiInsights.length ? (
-                    <Unavailable text="AI chưa khả dụng. Cảnh báo hiện tại sử dụng quy tắc có sẵn; chưa có dữ liệu cảnh báo phòng trống kéo dài hoặc điện nước bất thường." />
-                  ) : (
-                    data.aiInsights.map((a) => (
-                      <div
-                        key={a.label}
-                        className="mb-3 rounded-xl bg-accent p-4"
-                      >
-                        <p className="font-medium text-link">{a.label}</p>
-                        <p className="mt-2 text-sm text-secondary-foreground">
-                          {a.content}
-                        </p>
-                      </div>
-                    ))
-                  )}
-                </Panel>
               </div>
               <Panel title="Sơ đồ phòng" action={<More href="/admin/rooms" />}>
                 <p className="mb-3 text-xs text-muted-foreground">
