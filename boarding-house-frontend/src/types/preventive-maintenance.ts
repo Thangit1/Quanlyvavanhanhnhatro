@@ -1,0 +1,96 @@
+export type PlanStatus = "ACTIVE" | "PAUSED" | "INACTIVE" | "COMPLETED";
+export type PlanFrequency =
+  "DAILY" | "WEEKLY" | "MONTHLY" | "QUARTERLY" | "YEARLY";
+export type PreventiveJob = {
+  id: number;
+  code: string;
+  title: string;
+  status: string;
+  dueDate: string;
+  resolvedAt?: string;
+};
+export type PreventivePlan = {
+  id: number;
+  propertyId: number;
+  propertyName: string;
+  roomId?: number;
+  roomName?: string;
+  assetId?: number;
+  assetName?: string;
+  name: string;
+  workType: string;
+  description: string;
+  checklist: string[];
+  frequencyType: PlanFrequency;
+  frequencyInterval: number;
+  startDate: string;
+  endDate?: string;
+  nextRunDate: string;
+  assigneeId?: number;
+  assigneeName?: string;
+  priority: string;
+  estimatedCost: number | null;
+  reminderDaysBefore: number;
+  status: PlanStatus;
+  autoCreate: boolean;
+  version: number;
+  lastCompletedAt?: string;
+  completedJobs: number;
+  currentTaskId?: number;
+  currentTaskStatus?: string;
+  jobs: PreventiveJob[];
+  history: {
+    id: number;
+    action: string;
+    description: string;
+    actor: string;
+    createdAt: string;
+  }[];
+  canWrite: boolean;
+  canManageCost: boolean;
+};
+export type PlanInput = {
+  propertyId: number;
+  roomId?: number;
+  assetId?: number;
+  name: string;
+  workType: string;
+  description: string;
+  checklist: string[];
+  frequencyType: PlanFrequency;
+  frequencyInterval: number;
+  startDate: string;
+  endDate?: string;
+  nextRunDate: string;
+  assigneeId?: number;
+  priority: string;
+  estimatedCost: number | null;
+  reminderDaysBefore: number;
+  status: PlanStatus;
+  autoCreate: boolean;
+  version?: number;
+};
+export type PlanFilters = {
+  propertyId?: number;
+  roomId?: number;
+  assetId?: number;
+  assigneeId?: number;
+  status?: string;
+  keyword?: string;
+  page?: number;
+  size?: number;
+};
+export type PlanPage = {
+  content: PreventivePlan[];
+  totalElements: number;
+  page: number;
+  size: number;
+  summary: {
+    total: number;
+    upcoming: number;
+    overdue: number;
+    completed: number;
+    completedJobs: number;
+  };
+};
+export type PlanAction = "pause" | "resume" | "finish";

@@ -1,6 +1,8 @@
 "use client";
 import { FormEvent, useRef, useState } from "react";
 import { proposalLabels } from "@/lib/maintenance-proposals";
+import { frequencyText, planStatusLabels } from "@/lib/preventive-maintenance";
+import { categoryLabel } from "@/components/admin/maintenance/maintenance-shared";
 import Link from "next/link";
 import {
   Bar,
@@ -143,7 +145,7 @@ export function PreventivePage() {
   return (
     <Page
       title="Bảo trì định kỳ"
-      description="Kế hoạch được phân công; kỹ thuật viên không tự thay đổi chu kỳ."
+      description="Kế hoạch do Chủ nhà hoặc Quản lý lập. Mở công việc để tiếp nhận, cập nhật checklist, gửi ảnh và báo hoàn thành chờ nghiệm thu."
     >
       {q.isLoading ? (
         <Loading />
@@ -157,11 +159,14 @@ export function PreventivePage() {
                 <span className="rounded-lg bg-accent p-2 text-link">
                   <CalendarDays />
                 </span>
-                <StatusBadge status={x.status} />
+                <span className="rounded-full bg-accent px-3 py-1 text-xs font-bold text-link">
+                  {planStatusLabels[x.status] ?? "Chưa xác định"}
+                </span>
               </div>
               <h2 className="mt-4 font-bold">{x.name}</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                {x.propertyName} · {x.assetCategory}
+                {x.propertyName} · {x.roomCode || "Khu vực chung"} ·{" "}
+                {x.assetName || categoryLabel(x.assetCategory)}
               </p>
               <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
                 <p>
@@ -174,8 +179,37 @@ export function PreventivePage() {
                   <span className="block text-xs text-muted-foreground">
                     Chu kỳ
                   </span>
-                  {x.frequencyInterval} {x.frequencyType}
+                  {frequencyText(x.frequencyType, x.frequencyInterval)}
                 </p>
+              </div>
+              <div className="mt-4 space-y-2 border-t border-border pt-3">
+                <h3 className="text-sm font-bold">
+                  Công việc và lịch sử được giao
+                </h3>
+                {!x.tasks?.length ? (
+                  <p className="text-sm text-muted-foreground">
+                    Chưa phát sinh công việc. Kỹ thuật không tự thay đổi lịch
+                    hoặc tự nghiệm thu.
+                  </p>
+                ) : (
+                  x.tasks.map((task) => (
+                    <Link
+                      key={task.id}
+                      href={`/technician/tasks/${task.id}`}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3 text-sm"
+                    >
+                      <span className="font-semibold text-link">
+                        {task.code} · {formatDate(task.dueDate)}
+                      </span>
+                      <StatusBadge status={task.status} />
+                    </Link>
+                  ))
+                )}
+                {x.lastCompletedAt && (
+                  <p className="text-xs text-muted-foreground">
+                    Nghiệm thu gần nhất: {formatDate(x.lastCompletedAt)}
+                  </p>
+                )}
               </div>
             </article>
           ))}

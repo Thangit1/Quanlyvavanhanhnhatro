@@ -24,6 +24,9 @@ public class AdminMaintenanceServiceImpl implements AdminMaintenanceService {
     private static final List<String> CATEGORIES = List.of("ELECTRICAL","WATER","INTERNET","AIR_CONDITIONER","WATER_HEATER","DOOR_LOCK","FURNITURE","APPLIANCE","STRUCTURE","LEAKAGE","SANITATION","SECURITY","FIRE_SAFETY","COMMON_AREA","ELEVATOR","OTHER");
     private static final List<String> PRIORITIES = List.of("LOW","MEDIUM","HIGH","URGENT");
     private final AdminMaintenanceRepository repository;
+    private com.thangit.boardinghouse.service.PreventiveMaintenanceService preventiveMaintenance;
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setPreventiveMaintenance(com.thangit.boardinghouse.service.PreventiveMaintenanceService service){this.preventiveMaintenance=service;}
 
     public AdminMaintenanceServiceImpl(AdminMaintenanceRepository repository) { this.repository = repository; }
 
@@ -119,7 +122,7 @@ public class AdminMaintenanceServiceImpl implements AdminMaintenanceService {
     public Detail complete(AuthenticatedUser p,long id,CompleteRequest r){write(p);Map<String,Object>m=accessible(p,id,true);changed(repository.complete(id,r.diagnosis().trim(),r.resolution().trim(),r.version()));history(id,p,"COMPLETED",s(m,"status"),"INSPECTION_PENDING","Kỹ thuật đã hoàn thành, chờ nghiệm thu");return detail(p,id);}
 
     @Override @Transactional
-    public Detail inspect(AuthenticatedUser p,long id,InspectionRequest r){write(p);Map<String,Object>m=accessible(p,id,true);repository.requireReviewed(id);if(!List.of("PASSED","FAILED").contains(r.result()))throw bad("INSPECTION_RESULT_INVALID","Kết quả nghiệm thu không hợp lệ.");changed(repository.inspect(id,r.result(),r.rating(),r.comment(),r.assetWorking(),r.costConfirmed(),p.id(),r.version()));String next="PASSED".equals(r.result())?"RESOLVED":"REOPENED";history(id,p,"INSPECTED",s(m,"status"),next,"PASSED".equals(r.result())?"Nghiệm thu đạt":"Nghiệm thu không đạt, mở lại yêu cầu");return detail(p,id);}
+    public Detail inspect(AuthenticatedUser p,long id,InspectionRequest r){write(p);if(preventiveMaintenance!=null)preventiveMaintenance.lockBeforeInspection(p,id);Map<String,Object>m=accessible(p,id,true);repository.requireReviewed(id);if(!List.of("PASSED","FAILED").contains(r.result()))throw bad("INSPECTION_RESULT_INVALID","Kết quả nghiệm thu không hợp lệ.");if(preventiveMaintenance!=null)preventiveMaintenance.validateInspection(id,r.result(),r.assetWorking());changed(repository.inspect(id,r.result(),r.rating(),r.comment(),r.assetWorking(),r.costConfirmed(),p.id(),r.version()));String next="PASSED".equals(r.result())?"RESOLVED":"REOPENED";history(id,p,"INSPECTED",s(m,"status"),next,"PASSED".equals(r.result())?"Nghiệm thu đạt":"Nghiệm thu không đạt, mở lại yêu cầu");if(preventiveMaintenance!=null&&"PASSED".equals(r.result()))preventiveMaintenance.inspected(id,p.id());return detail(p,id);}
 
     @Override @Transactional
     public Detail reopen(AuthenticatedUser p,long id,ReasonRequest r){write(p);Map<String,Object>m=accessible(p,id,true);changed(repository.transition(id,"RESOLVED,REJECTED","REOPENED",r.version(),",resolved_at=NULL"));history(id,p,"REOPENED",s(m,"status"),"REOPENED",r.reason());return detail(p,id);}

@@ -635,6 +635,14 @@ export function OperationsWorkspace({
                           <div className="flex max-w-48 flex-wrap gap-2">
                             {tab === "assets" && (
                               <>
+                                {query.data!.canWrite && (
+                                  <Link
+                                    className={button}
+                                    href={`/admin/maintenance/preventive?create=1&assetId=${r.id}&propertyId=${r.property_id}&roomId=${r.room_id ?? ""}`}
+                                  >
+                                    Lập lịch bảo trì
+                                  </Link>
+                                )}
                                 <button
                                   className={button}
                                   onClick={() => setHistory(r)}

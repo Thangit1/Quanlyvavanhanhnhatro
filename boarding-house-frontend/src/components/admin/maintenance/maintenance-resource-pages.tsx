@@ -1,175 +1,18 @@
 "use client";
 import { maintenanceStyles } from "./maintenance-styles";
-import { proposalLabels } from "@/lib/maintenance-proposals";
 import { FormInput } from "@/components/ui/number-input";
 import { parseNumericFields } from "@/lib/numeric-input";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import Link from "next/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import {
-  ArrowLeft,
-  CalendarDays,
-  Package,
-  Plus,
-  Repeat2,
-  TrendingUp,
-  Wrench,
-} from "lucide-react";
+import { ArrowLeft, Package, Plus, TrendingUp, Wrench } from "lucide-react";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { adminMaintenanceService as api } from "@/services/admin-maintenance.service";
 import { useMaintenanceData } from "@/hooks/use-admin-maintenance";
-import { formatCurrency, formatDate } from "@/lib/format";
-import { PriorityBadge, StatusBadge } from "./maintenance-shared";
-export function MaintenanceCalendarPage() {
-  const from = new Date();
-  from.setDate(1);
-  const to = new Date(from);
-  to.setMonth(to.getMonth() + 1);
-  to.setDate(0);
-  const query = useQuery({
-    queryKey: ["maintenance-calendar", from.toISOString().slice(0, 10)],
-    queryFn: () =>
-      api.calendar({
-        from: from.toISOString().slice(0, 10),
-        to: to.toISOString().slice(0, 10),
-      }),
-  });
-  return (
-    <Page
-      title="Lịch bảo trì"
-      subtitle="Theo dõi lịch kiểm tra và sửa chữa trong tháng."
-      icon={CalendarDays}
-    >
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {query.data?.map((x) => (
-          <Link
-            key={`${x.id}-${x.start}`}
-            href={`/admin/maintenance/${x.id}`}
-            className="rounded-2xl border border-border bg-card p-4 shadow-card"
-          >
-            <div className="flex justify-between">
-              <b className="text-link">{x.requestCode}</b>
-              <PriorityBadge priority={x.priority} />
-            </div>
-            <h3 className="mt-3 font-bold">{x.title}</h3>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {formatDate(x.start)} · {x.roomCode || "Khu vực chung"}
-            </p>
-            <div className="mt-3">
-              <StatusBadge status={x.status} />
-            </div>
-          </Link>
-        ))}
-        {!query.isLoading && !query.data?.length && (
-          <Empty text="Chưa có lịch bảo trì trong tháng này." />
-        )}
-      </div>
-    </Page>
-  );
-}
-export function PreventivePage() {
-  const qc = useQueryClient();
-  const query = useQuery({
-    queryKey: ["maintenance-plans"],
-    queryFn: api.plans,
-  });
-  const { options } = useMaintenanceData({ page: 0, size: 10 });
-  const [show, setShow] = useState(false);
-  const [form, setForm] = useState<any>({
-    propertyId: 0,
-    name: "",
-    assetCategory: "AIR_CONDITIONER",
-    frequencyType: "MONTHLY",
-    frequencyInterval: 6,
-    startDate: new Date().toISOString().slice(0, 10),
-    reminderDaysBefore: 7,
-    estimatedCost: 0,
-    active: true,
-  });
-  const create = useMutation({
-    mutationFn: (data: Parameters<typeof api.createPlan>[0]) =>
-      api.createPlan(parseNumericFields(data, ["frequencyInterval"])),
-    onSuccess: async () => {
-      setShow(false);
-      await qc.invalidateQueries({ queryKey: ["maintenance-plans"] });
-    },
-  });
-  return (
-    <Page
-      title="Bảo trì định kỳ"
-      subtitle="Lập kế hoạch kiểm tra thiết bị theo chu kỳ."
-      icon={Repeat2}
-      action={
-        <button
-          className={maintenanceStyles.primary}
-          onClick={() => setShow(!show)}
-        >
-          <Plus className="size-4" />
-          Tạo kế hoạch
-        </button>
-      }
-    >
-      {show && (
-        <ResourceForm onSubmit={() => create.mutate(form)}>
-          <Select
-            label="Khu trọ"
-            value={form.propertyId}
-            onChange={(v) => setForm({ ...form, propertyId: Number(v) })}
-            options={[
-              ["0", "Chọn khu trọ"],
-              ...(options.data?.properties.map((x) => [String(x.id), x.name]) ??
-                []),
-            ]}
-          />
-          <Input
-            label="Tên kế hoạch"
-            value={form.name}
-            onChange={(v) => setForm({ ...form, name: v })}
-          />
-          <Select
-            label="Chu kỳ"
-            value={form.frequencyType}
-            onChange={(v) => setForm({ ...form, frequencyType: v })}
-            options={[
-              ["MONTHLY", "Theo tháng"],
-              ["QUARTERLY", "Theo quý"],
-              ["YEARLY", "Theo năm"],
-            ]}
-          />
-          <Input
-            label="Khoảng lặp"
-            type="number"
-            value={form.frequencyInterval}
-            onChange={(v) => setForm({ ...form, frequencyInterval: v })}
-          />
-        </ResourceForm>
-      )}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {query.data?.map((x) => (
-          <div key={x.id} className="surface-card p-5 sm:p-6 ">
-            <div className="flex justify-between">
-              <Repeat2 className="size-5 text-link" />
-              <span className="rounded-full bg-success-muted px-2 py-1 text-xs font-bold text-success">
-                {proposalLabels[x.status] ?? x.status}
-              </span>
-            </div>
-            <h3 className="mt-4 font-black">{x.name}</h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {x.propertyName}
-            </p>
-            <p className="mt-4 text-sm">
-              Lần tiếp theo: <b>{formatDate(x.nextRunDate)}</b>
-            </p>
-            <p className="mt-1 text-sm">
-              Chi phí dự kiến: <b>{formatCurrency(x.estimatedCost)}</b>
-            </p>
-          </div>
-        ))}
-      </div>
-    </Page>
-  );
-}
+import { formatCurrency } from "@/lib/format";
+export { MaintenanceCalendar as MaintenanceCalendarPage } from "./maintenance-calendar";
+export { PreventivePlansPage as PreventivePage } from "./preventive-plans-page";
 export function MaterialsPage() {
   const qc = useQueryClient();
   const query = useQuery({
@@ -441,12 +284,5 @@ function Select({
         ))}
       </select>
     </label>
-  );
-}
-function Empty({ text }: { text: string }) {
-  return (
-    <div className="rounded-2xl border border-dashed p-10 text-center text-muted-foreground">
-      {text}
-    </div>
   );
 }

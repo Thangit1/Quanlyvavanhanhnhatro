@@ -1,0 +1,183 @@
+﻿{
+    "status":  "Auth fixed; production Maintenance smoke passed; pending Git/Vercel/Normal",
+    "applicationFiles":  {
+                             "value":  [
+                                           {
+                                               "path":  "boarding-house-backend/src/main/java/com/thangit/boardinghouse/dto/response/maintenance/AdminMaintenanceResponses.java",
+                                               "sha256":  "a539290070c3991e5282d070f3cc2ef096f8ddbda84f2909d3900eb68765675c"
+                                           },
+                                           {
+                                               "path":  "boarding-house-backend/src/main/java/com/thangit/boardinghouse/dto/response/maintenance/TechnicianResponses.java",
+                                               "sha256":  "fc3433bb8d3c67929c76581911e47a022b1f3489622efc67702da8c4a0251826"
+                                           },
+                                           {
+                                               "path":  "boarding-house-backend/src/main/java/com/thangit/boardinghouse/repository/AdminMaintenanceRepository.java",
+                                               "sha256":  "5f3eaec50c46200670821bb3a05e0368922c543b8478b696ce76c58db0ec45ad"
+                                           },
+                                           {
+                                               "path":  "boarding-house-backend/src/main/java/com/thangit/boardinghouse/repository/TechnicianPortalRepository.java",
+                                               "sha256":  "2d145f64b31b67db04c057f8aa7320046b23837c81e895c501b24ca1d7737936"
+                                           },
+                                           {
+                                               "path":  "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/impl/AdminMaintenanceServiceImpl.java",
+                                               "sha256":  "e2d0cfbe8b8e12e775e7ce44422db88df69985f4ac4254600e5b4672531ac086"
+                                           },
+                                           {
+                                               "path":  "boarding-house-frontend/src/app/admin/maintenance/preventive/page.tsx",
+                                               "sha256":  "aff05de1f83ea78b239a9e39beff1f2299779ef5469aec92bc9e19f42feb0238"
+                                           },
+                                           {
+                                               "path":  "boarding-house-frontend/src/components/admin/maintenance/maintenance-list-page.tsx",
+                                               "sha256":  "271937c609152e96dbc676cd9ff027cc3a39706eb04189192dbe055c20819239"
+                                           },
+                                           {
+                                               "path":  "boarding-house-frontend/src/components/admin/maintenance/maintenance-resource-pages.tsx",
+                                               "sha256":  "d3587c5ee84b01def5d6b1104c2a71e32cb3c010ee134ba115d39da4d82cbb19"
+                                           },
+                                           {
+                                               "path":  "boarding-house-frontend/src/components/admin/maintenance/operations-workspace.tsx",
+                                               "sha256":  "222ecca87d0c6f03b25817dec3ca6948bcdc46cb2ff4c0490a2ca9117724e549"
+                                           },
+                                           {
+                                               "path":  "boarding-house-frontend/src/components/technician/technician-resource-pages.tsx",
+                                               "sha256":  "969399461a9c3e5ee14ddda5b7e764d7925e3857efba50a89165d01f7667e11c"
+                                           },
+                                           {
+                                               "path":  "boarding-house-frontend/src/types/admin-maintenance.ts",
+                                               "sha256":  "64a931f7ed3acbefc8675548e92f5beef0112e3bb002380d7e92cbba46ba2d33"
+                                           },
+                                           {
+                                               "path":  "boarding-house-frontend/src/types/technician.ts",
+                                               "sha256":  "bb4451eeb1ffe32c33aca868baf33c85bbd6b51751c0723c42c851fbc55660e0"
+                                           },
+                                           {
+                                               "path":  "boarding-house-backend/src/main/java/com/thangit/boardinghouse/config/PreventiveMaintenanceScheduler.java",
+                                               "sha256":  "d75c14a886b3c4c452c6c293149fbe2a7beba75ecfa1527c56f5709642c7f62f"
+                                           },
+                                           {
+                                               "path":  "boarding-house-backend/src/main/java/com/thangit/boardinghouse/controller/PreventiveMaintenanceController.java",
+                                               "sha256":  "6ff8e28520afe711f72da52db3556e7d87b2d50bfe2360413e39ee2c659c3242"
+                                           },
+                                           {
+                                               "path":  "boarding-house-backend/src/main/java/com/thangit/boardinghouse/dto/response/maintenance/PreventiveMaintenanceModels.java",
+                                               "sha256":  "e20af47df315a7db4a8235eeb3a58cf35c4bb8a98953b725f602cc41d0c4312c"
+                                           },
+                                           {
+                                               "path":  "boarding-house-backend/src/main/java/com/thangit/boardinghouse/repository/PreventiveMaintenanceRepository.java",
+                                               "sha256":  "51094a23425372b0a62f88063725bbf2ca10afe2bc02cb1d7a71f3ba2c398a57"
+                                           },
+                                           {
+                                               "path":  "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/PreventiveMaintenanceService.java",
+                                               "sha256":  "ba05378fd1a16c2c277ca2250eeaa0a8d0682628025990a518211d255c2602e5"
+                                           },
+                                           {
+                                               "path":  "boarding-house-backend/src/main/resources/db/migration/V56__Complete_preventive_maintenance_cycles.sql",
+                                               "sha256":  "550370cd0f3649ab66278d71d133a058c7451fd235e4ce9dd2154418f5ce071f"
+                                           },
+                                           {
+                                               "path":  "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/PreventiveBrowserFixtureTest.java",
+                                               "sha256":  "6e43b974d103ac4a4203da5133fac1ae7a4e5fc52af5b51844a9c8388aeeac12"
+                                           },
+                                           {
+                                               "path":  "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/PreventiveMaintenanceMysqlTest.java",
+                                               "sha256":  "27033e1b99db24947264764fe212f6902035d7fd091c28a03481f5c95cb0a4aa"
+                                           },
+                                           {
+                                               "path":  "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/PreventiveModelValidationTest.java",
+                                               "sha256":  "4a0810f0c51b2c0a6783e997e3011a8633feced4a51e3efe17f9a4c333782a6b"
+                                           },
+                                           {
+                                               "path":  "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/PreventiveRecurrenceTest.java",
+                                               "sha256":  "314dea6b8c3406b01afb099340567773f4f3a2a5c6e29abcda57d4efdde947da"
+                                           },
+                                           {
+                                               "path":  "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/PreventiveUpgradeMysqlTest.java",
+                                               "sha256":  "d54ff3f443849662bea9877e08c4d1d09494801c60b578428eb53df66d642c1b"
+                                           },
+                                           {
+                                               "path":  "boarding-house-frontend/scripts/preventive-maintenance-browser.test.cjs",
+                                               "sha256":  "1f810e17e4df7b495fca7a3c9f52418934550c175d293ce44c6a98d8c85576e6"
+                                           },
+                                           {
+                                               "path":  "boarding-house-frontend/scripts/preventive-maintenance.test.cjs",
+                                               "sha256":  "f34b65dda69b212d4cb7ef52c6f7921e0b500ef45e35f850fa06c5a44f333516"
+                                           },
+                                           {
+                                               "path":  "boarding-house-frontend/src/components/admin/maintenance/maintenance-calendar.tsx",
+                                               "sha256":  "70bc9c4951949fe6b35782adb533df124fec53ad9cc92490fe6bb440855e691e"
+                                           },
+                                           {
+                                               "path":  "boarding-house-frontend/src/components/admin/maintenance/preventive-plans-page.tsx",
+                                               "sha256":  "c3cdfbd7d2d3b3f15d35d8a3c684eaa42ed959957257fce42e05e481bca168e1"
+                                           },
+                                           {
+                                               "path":  "boarding-house-frontend/src/hooks/use-preventive-maintenance.ts",
+                                               "sha256":  "24746480af20dda9ab22b4295a274666ff67dbe98487cdde169628a1bc64aff1"
+                                           },
+                                           {
+                                               "path":  "boarding-house-frontend/src/lib/preventive-maintenance.ts",
+                                               "sha256":  "0a18b4f640f3c57c4f4d88dbb1d95b3c3b5175187ded8933a39f236c8de9ce56"
+                                           },
+                                           {
+                                               "path":  "boarding-house-frontend/src/services/preventive-maintenance.service.ts",
+                                               "sha256":  "af636f95cdfb8ae31a3d3f07e1b3efc6a69d19cf1f44c07fb8297ee6f31acd58"
+                                           },
+                                           {
+                                               "path":  "boarding-house-frontend/src/types/preventive-maintenance.ts",
+                                               "sha256":  "57341c9706611029b7a675ed624ddb17dafd6633fbe6139210635cf77c033cb3"
+                                           },
+                                           {
+                                               "path":  "boarding-house-backend/src/main/java/com/thangit/boardinghouse/domain/auth/User.java",
+                                               "sha256":  "bef88f8e2f6d1b72b2f68fe8ab746304edede247e01a25e7a978d279d5c4d555"
+                                           },
+                                           {
+                                               "path":  "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/MaintenanceLoginMysqlTest.java",
+                                               "sha256":  "6560bfe7f59d03491270b4498692c17edd5ca34457c444d441270da2c9308ba6"
+                                           }
+                                       ],
+                             "Count":  33
+                         },
+    "allowlist":  [
+                      "boarding-house-backend/src/main/java/com/thangit/boardinghouse/dto/response/maintenance/AdminMaintenanceResponses.java",
+                      "boarding-house-backend/src/main/java/com/thangit/boardinghouse/dto/response/maintenance/TechnicianResponses.java",
+                      "boarding-house-backend/src/main/java/com/thangit/boardinghouse/repository/AdminMaintenanceRepository.java",
+                      "boarding-house-backend/src/main/java/com/thangit/boardinghouse/repository/TechnicianPortalRepository.java",
+                      "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/impl/AdminMaintenanceServiceImpl.java",
+                      "boarding-house-frontend/src/app/admin/maintenance/preventive/page.tsx",
+                      "boarding-house-frontend/src/components/admin/maintenance/maintenance-list-page.tsx",
+                      "boarding-house-frontend/src/components/admin/maintenance/maintenance-resource-pages.tsx",
+                      "boarding-house-frontend/src/components/admin/maintenance/operations-workspace.tsx",
+                      "boarding-house-frontend/src/components/technician/technician-resource-pages.tsx",
+                      "boarding-house-frontend/src/types/admin-maintenance.ts",
+                      "boarding-house-frontend/src/types/technician.ts",
+                      "boarding-house-backend/src/main/java/com/thangit/boardinghouse/config/PreventiveMaintenanceScheduler.java",
+                      "boarding-house-backend/src/main/java/com/thangit/boardinghouse/controller/PreventiveMaintenanceController.java",
+                      "boarding-house-backend/src/main/java/com/thangit/boardinghouse/dto/response/maintenance/PreventiveMaintenanceModels.java",
+                      "boarding-house-backend/src/main/java/com/thangit/boardinghouse/repository/PreventiveMaintenanceRepository.java",
+                      "boarding-house-backend/src/main/java/com/thangit/boardinghouse/service/PreventiveMaintenanceService.java",
+                      "boarding-house-backend/src/main/resources/db/migration/V56__Complete_preventive_maintenance_cycles.sql",
+                      "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/PreventiveBrowserFixtureTest.java",
+                      "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/PreventiveMaintenanceMysqlTest.java",
+                      "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/PreventiveModelValidationTest.java",
+                      "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/PreventiveRecurrenceTest.java",
+                      "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/PreventiveUpgradeMysqlTest.java",
+                      "boarding-house-frontend/scripts/preventive-maintenance-browser.test.cjs",
+                      "boarding-house-frontend/scripts/preventive-maintenance.test.cjs",
+                      "boarding-house-frontend/src/components/admin/maintenance/maintenance-calendar.tsx",
+                      "boarding-house-frontend/src/components/admin/maintenance/preventive-plans-page.tsx",
+                      "boarding-house-frontend/src/hooks/use-preventive-maintenance.ts",
+                      "boarding-house-frontend/src/lib/preventive-maintenance.ts",
+                      "boarding-house-frontend/src/services/preventive-maintenance.service.ts",
+                      "boarding-house-frontend/src/types/preventive-maintenance.ts",
+                      "boarding-house-backend/src/main/java/com/thangit/boardinghouse/domain/auth/User.java",
+                      "boarding-house-backend/src/test/java/com/thangit/boardinghouse/service/MaintenanceLoginMysqlTest.java",
+                      "docs/qa/QA_PREVENTIVE_MAINTENANCE_2026-12-22.md",
+                      "docs/qa/PREVENTIVE_MAINTENANCE_LOCAL_RUNBOOK.md",
+                      "docs/qa/QA_V56_RELEASE_2026-12-22.md",
+                      "docs/qa/RUNBOOK_V56_DEPLOYMENT_ROLLBACK.md",
+                      "docs/qa/V56_RELEASE_FILES_2026-12-22.json",
+                      "docs/qa/V56_RELEASE_HOLD_2026-12-22.md"
+                  ],
+    "release":  "V56",
+    "migration56Unchanged":  true
+}

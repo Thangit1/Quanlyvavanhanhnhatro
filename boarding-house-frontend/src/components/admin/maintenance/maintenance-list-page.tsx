@@ -11,6 +11,7 @@ import {
   KanbanSquare,
   LayoutList,
   Plus,
+  Repeat2,
   RefreshCw,
   Search,
   Wrench,
@@ -119,6 +120,13 @@ export function MaintenanceListPage() {
             </h1>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Link
+              href="/admin/maintenance/preventive"
+              className={maintenanceStyles.secondary}
+            >
+              <Repeat2 className="size-4" />
+              Bảo trì định kỳ
+            </Link>
             <button
               onClick={() => adminMaintenanceService.export(filters)}
               className={maintenanceStyles.secondary}

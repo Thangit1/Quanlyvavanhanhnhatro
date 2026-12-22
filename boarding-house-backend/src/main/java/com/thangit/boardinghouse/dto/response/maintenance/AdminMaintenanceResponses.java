@@ -72,7 +72,10 @@ public final class AdminMaintenanceResponses {
 
     public record CalendarItem(long id, String requestCode, String title, String priority,
                                String status, String propertyName, String roomCode,
-                               String assigneeName, LocalDateTime start, LocalDateTime end) {}
+                               String assigneeName, LocalDateTime start, LocalDateTime end,
+                               String maintenanceType, String assetName, Long planId, Long propertyId) {
+        public CalendarItem(long id,String requestCode,String title,String priority,String status,String propertyName,String roomCode,String assigneeName,LocalDateTime start,LocalDateTime end){this(id,requestCode,title,priority,status,propertyName,roomCode,assigneeName,start,end,"CORRECTIVE",null,null,null);}
+    }
 
     public record Plan(long id, long propertyId, String propertyName, String name,
                        String assetCategory, String frequencyType, int frequencyInterval,

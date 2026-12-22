@@ -78,7 +78,11 @@ public final class TechnicianResponses {
                                LocalDateTime start, LocalDateTime end) {}
     public record PreventivePlan(long id, String propertyName, String name, String assetCategory,
                                  String frequencyType, int frequencyInterval, LocalDate nextRunDate,
-                                 String status, BigDecimal estimatedCost) {}
+                                String status, BigDecimal estimatedCost, String roomCode,
+                                String assetName, LocalDateTime lastCompletedAt, List<PreventiveTask> tasks) {
+        public PreventivePlan(long id,String propertyName,String name,String assetCategory,String frequencyType,int frequencyInterval,LocalDate nextRunDate,String status,BigDecimal estimatedCost){this(id,propertyName,name,assetCategory,frequencyType,frequencyInterval,nextRunDate,status,estimatedCost,null,null,null,List.of());}
+    }
+    public record PreventiveTask(long id,String code,String status,LocalDate dueDate) {}
     public record Asset(long id, String assetCode, String name, String brand, String model,
                         String serialNumber, String condition, String propertyName,
                         String roomCode, LocalDate installedAt, LocalDate warrantyExpiry,

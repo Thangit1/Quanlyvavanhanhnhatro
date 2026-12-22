@@ -167,6 +167,10 @@ export type MaintenanceDetail = {
   permissions: Record<string, boolean>;
 };
 export type MaintenanceCalendarItem = {
+  propertyId?: number;
+  maintenanceType?: string;
+  assetName?: string;
+  planId?: number;
   id: number;
   requestCode: string;
   title: string;

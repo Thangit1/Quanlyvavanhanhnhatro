@@ -247,6 +247,10 @@ export interface CalendarItem {
   end?: string;
 }
 export interface PreventivePlan {
+  roomCode?: string;
+  assetName?: string;
+  lastCompletedAt?: string;
+  tasks?: { id: number; code: string; status: string; dueDate: string }[];
   id: number;
   propertyName: string;
   name: string;
