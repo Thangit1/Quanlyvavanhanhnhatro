@@ -195,6 +195,8 @@ export function AdminDashboard() {
     }
   const expenseGroups = Array.from(costGroups, ([label, amount]) => ({
     label,
+    displayLabel:
+      label === "LEGACY_UNCLASSIFIED" ? "Chi phí chưa phân loại" : label,
     amount,
   }));
   const money = (value?: number) =>
@@ -571,7 +573,7 @@ export function AdminDashboard() {
                                   strokeDasharray="3 3"
                                   vertical={false}
                                 />
-                                <XAxis dataKey="label" fontSize={11} />
+                                <XAxis dataKey="displayLabel" fontSize={11} />
                                 <YAxis
                                   width={65}
                                   tickFormatter={(value) =>
@@ -599,7 +601,7 @@ export function AdminDashboard() {
                               key={g.label}
                               className="flex justify-between gap-3 rounded-lg bg-muted p-3 text-sm"
                             >
-                              <span>{g.label}</span>
+                              <span>{g.displayLabel}</span>
                               <strong>{formatCurrency(g.amount)}</strong>
                             </div>
                           ))}
